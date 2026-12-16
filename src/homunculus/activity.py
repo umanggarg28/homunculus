@@ -57,6 +57,8 @@ ID_FIELDS = {"traceId", "spanId", "parentSpanId"}
 # guidance asks for application-specific names.
 EVALUATION = "gen_ai.evaluation.result"
 TURN_START = "homunculus.turn.start"
+TURN_TITLE = "homunculus.turn.title"
+TITLE_FAILED = "homunculus.turn.title_failed"
 DECISION = "homunculus.approval.decision"
 
 # A thumbs up or down as a pass or fail evaluation, as Microsoft Foundry maps end-user
@@ -208,6 +210,7 @@ def jobs(spans: list[dict[str, Any]], events: list[dict[str, Any]]) -> list[dict
     starts = {e["traceId"]: e for e in events if e.get("eventName") == TURN_START}
     # A later rating of the same job replaces an earlier one here; both stay in the file.
     ratings = {e["traceId"]: e for e in events if _is_rating(e)}
+    titles = {e["traceId"]: e for e in events if e.get("eventName") == TURN_TITLE}
     found = []
     for trace_id in {*by_trace, *starts}:
         members = by_trace.get(trace_id, [])
@@ -235,6 +238,7 @@ def jobs(spans: list[dict[str, Any]], events: list[dict[str, Any]]) -> list[dict
             "reply": None,
             "error": None,
             "feedback": None,
+            "title": None,
             "cost": _cost(members),
             "limit": None,
             "unprompted": False,
@@ -256,6 +260,8 @@ def jobs(spans: list[dict[str, Any]], events: list[dict[str, Any]]) -> list[dict
                 job["error"] = root["status"].get("message")
         if trace_id in ratings:
             job["feedback"] = _rating(ratings[trace_id])
+        if trace_id in titles:
+            job["title"] = titles[trace_id]["attributes"].get("homunculus.title")
         found.append(job)
     return sorted(found, key=lambda job: job["started"], reverse=True)
 

@@ -3,11 +3,11 @@
 import asyncio
 import json
 import time
-from collections.abc import AsyncIterator, Callable, Iterator
+from collections.abc import AsyncIterator, Callable, Coroutine, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Protocol
+from typing import Any, Protocol
 from zoneinfo import ZoneInfo
 
 import mcp_types as mcp
@@ -19,7 +19,9 @@ from homunculus import gate, prompt
 from homunculus.activity import (
     AGENT,
     ROOT_SPAN,
+    TITLE_FAILED,
     TURN_START,
+    TURN_TITLE,
     Activity,
     fail,
     input_messages,
@@ -69,6 +71,20 @@ class OwnFiles(Protocol):
 
 
 @dataclass(frozen=True)
+class Title:
+    """The turn's title, written from the operator's request alongside the work."""
+
+    text: str
+
+
+# Writes a turn's title from the operator's request: None for no usable title, and an
+# exception for a failed call.
+Namer = Callable[[str], Coroutine[Any, Any, str | None]]
+# How long a finished turn waits for a title still being written, before giving up on it.
+TITLE_WAIT_SECONDS = 5.0
+
+
+@dataclass(frozen=True)
 class Stopped:
     """A limit ended the job, or kept it from starting: which one, and what the operator
     is told."""
@@ -96,9 +112,11 @@ async def run(
     skills: Skills | None = None,
     now: Callable[[], datetime] | None = None,
     identifiers: Callable[[], list[str]] | None = None,
-) -> AsyncIterator[str | ToolStep | Retrying | Stopped]:
-    """Answer one operator message, yielding the reply text as it streams and a
-    ToolStep after each tool call, so a caller can show the work as it happens.
+    namer: Namer | None = None,
+) -> AsyncIterator[str | ToolStep | Retrying | Usage | Title | Stopped]:
+    """Answer one operator message, yielding the reply text as it streams, a ToolStep
+    after each tool call and the Usage of each model call, so a caller can show the work
+    and what it used as it happens.
 
     `history` holds the earlier turns. The new turn, including any tool calls and
     their results, is added to it only once the final reply is complete, so a
@@ -122,6 +140,10 @@ async def run(
     "operator" when the operator's message is waiting, "paused" when they paused
     unprompted work. An `unprompted` job records why it woke, as `wake_reason`, and
     `own_files` holds the files it made on its own, which it may change again.
+
+    With a `namer`, a turn the operator started is given a title from their request,
+    written alongside the work and yielded as a Title once it is ready. A failed title
+    is recorded and the turn goes on without one.
     """
     limits = limits or Limits()
     began = clock()
@@ -173,11 +195,24 @@ async def run(
             **({"homunculus.wake_reason": wake_reason} if wake_reason else {}),
         },
     )
+    naming: asyncio.Task[str | None] | None = None
+
+    def titled() -> list[Title]:
+        """The title, once it is ready and only the first time it is asked for."""
+        nonlocal naming
+        if naming is None or not naming.done():
+            return []
+        done, naming = naming, None
+        found = _title_of(done, activity, parent)
+        return [found] if found is not None else []
+
     try:
         stop = None
         refusal = await budget.refusal(unprompted) if budget is not None else None
         if refusal is not None:
             stop = Stopped("budget", refusal)
+        elif namer is not None and not notice and not unprompted:
+            naming = asyncio.create_task(namer(text))
         while stop is None:
             parts: list[str] = []
             calls: list[ToolCall] = []
@@ -189,11 +224,14 @@ async def run(
                     elif isinstance(item, Usage):
                         _record_usage(chat, item)
                         cost += item.cost_usd or 0
+                        yield item
                     elif isinstance(item, Retrying):
                         yield item
                     else:
                         parts.append(item)
                         yield item
+                    for title in titled():
+                        yield title
                 chat.set_attribute("gen_ai.output.messages", output_messages("".join(parts), calls))
             reply: Message = {"role": "assistant", "content": "".join(parts)}
             if calls:
@@ -214,6 +252,8 @@ async def run(
                 steps += 1
                 turn.append({"role": "tool", "tool_call_id": call.id, "content": step.result})
                 yield step
+                for title in titled():
+                    yield title
             asked = interruption() if interruption is not None else None
             stop = INTERRUPTED[asked] if asked in INTERRUPTED else None
             stop = stop or _over(limits, steps, (clock() - began) / 60, cost)
@@ -222,6 +262,10 @@ async def run(
             turn.append(reply)
             root.set_attribute("homunculus.limit", stop.limit)
             yield stop
+        if naming is not None:
+            await asyncio.wait({naming}, timeout=TITLE_WAIT_SECONDS)
+        for title in titled():
+            yield title
     except ModelError as error:
         fail(root, error, str(error))
         raise
@@ -230,6 +274,10 @@ async def run(
         # stop, still ends the job, so the activity screen never shows it as running.
         fail(root, error, stopped_message(error))
         raise
+    finally:
+        # A title still being written is no longer wanted once the turn has ended.
+        if naming is not None:
+            naming.cancel()
     root.set_attribute("gen_ai.output.messages", output_messages(reply["content"]))
     root.end()
     history += turn
@@ -413,6 +461,25 @@ def _over(limits: Limits, steps: int, minutes: float, cost: float) -> Stopped | 
             + CARRY_ON,
         )
     return None
+
+
+def _title_of(
+    done: "asyncio.Task[str | None]", activity: Activity, parent: Context
+) -> Title | None:
+    """The finished title task's title, recorded on the turn; or why there is none."""
+    try:
+        text = done.result()
+    except Exception as error:
+        activity.event(
+            TITLE_FAILED,
+            parent,
+            {"error.type": type(error).__name__, "homunculus.error": str(error)},
+        )
+        return None
+    if not text:
+        return None
+    activity.event(TURN_TITLE, parent, {"homunculus.title": text})
+    return Title(text)
 
 
 def _record_usage(span: Span, usage: Usage) -> None:

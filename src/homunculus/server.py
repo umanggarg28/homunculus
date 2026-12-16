@@ -18,7 +18,7 @@ from homunculus.activity import DECISION, Activity, context_of, fail
 from homunculus.approvals import Approval, ApprovalError, Approvals, Kind, Status
 from homunculus.limits import Budget, Limits
 from homunculus.memory import CAPS, Memory, Stale
-from homunculus.model import Message, Model, ModelError, Retrying
+from homunculus.model import Message, Model, ModelError, Retrying, Usage
 from homunculus.skills import Skills
 from homunculus.tools import Tool
 from homunculus.turns import Event, Turn, Turns
@@ -78,8 +78,10 @@ def create_app(
     waker: Waker | None = None,
     skills: Skills | None = None,
     identifiers: Callable[[], list[str]] | None = None,
+    namer: loop.Namer | None = None,
 ) -> FastAPI:
-    """The HTTP API, and the built web console from `console` when one is given."""
+    """The HTTP API, and the built web console from `console` when one is given. With a
+    `namer`, each turn the operator starts is given a title."""
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -127,6 +129,7 @@ def create_app(
                         now=waker.now if waker is not None else None,
                         limits=limits,
                         budget=budget,
+                        namer=namer,
                     ):
                         if isinstance(item, loop.ToolStep):
                             await running.add("tool", dataclasses.asdict(item))
@@ -134,6 +137,10 @@ def create_app(
                             await running.add("notice", {"text": item.message, "limit": item.limit})
                         elif isinstance(item, Retrying):
                             await running.add("retrying", {"attempt": item.attempt, "of": item.of})
+                        elif isinstance(item, Usage):
+                            await running.add("usage", dataclasses.asdict(item))
+                        elif isinstance(item, loop.Title):
+                            await running.add("title", {"text": item.text})
                         else:
                             await running.add("delta", {"text": item})
                 except ModelError as error:
