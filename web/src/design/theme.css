@@ -1,10 +1,4 @@
-/* Hallmark · shape: app screen · genre: modern-minimal · theme: Vantage (by request)
- * nav: top bar, four destinations, one status pill; one screen, columns scroll on their own · signature: the frame is a diagram of the agent: the gaps between panels are a faint dotted bus with its presence as the hub; every piece of work runs along the bus as a trace of the same points and brackets snap on where it lands; drag the night chart to rewind the screen · states: working, needs you, done, stuck, listening, speaking
- * axes: dark/grotesk-sans/chromatic-lime · posture: restrained · contrast: pass · v2.0.0 */
-/* Hallmark · pre-emit critique: P5 H5 E5 S5 R5 V5 · weakest: E, the voice is a preview; the hint under the composer says so */
-/* dismissed 70: readouts describe state, not a success message · dismissed F4: amber is kept for what needs you; ink marks its suggestions and the step you picked; lime is never a button */
-
-:root { --color-focus: var(--color-ink); color-scheme: dark; --color-success: oklch(80% 0.11 158); --color-error: oklch(74% 0.14 28); --font-mono: "Geist Mono", ui-monospace, monospace; --radius-panel: 14px; }
+:root { --color-focus: var(--color-ink); color-scheme: dark; --color-success: oklch(80% 0.11 158); --color-error: oklch(74% 0.14 28); --radius-panel: 14px; }
 body { font-weight: 300; font-variation-settings: "SHRP" 0; color: var(--color-ink-2); background: var(--color-paper); }
 h1, h2, h3 { font-variation-settings: "SHRP" 0; color: var(--color-ink); }
 .u, .note, .line, .time, .step-cmd, .step-n, .say-meta, .talk-hint, .hud-foot, .hud-sub, .step-s { color: var(--color-muted); }
@@ -117,14 +111,6 @@ html[data-state="stuck"] .mark .mark-end { fill: var(--point-mid); }
 .linkbtn { color: var(--color-ink); text-decoration-color: var(--color-rule-2); }
 .linkbtn:hover { text-decoration-color: var(--color-ink); }
 
-/* where work lands: brackets close on it, the one bracket motif in the app, and a brief tint */
-.hit-cool { --hit: var(--point-hi); } .hit-live { --hit: var(--color-accent); } .hit-attn { --hit: var(--color-attn); } .hit-bad { --hit: var(--color-error); } .hit-ok { --hit: var(--color-success); }
-.is-hit { position: relative; animation: tint 1000ms var(--ease-out); }
-.is-hit::after { content: ""; position: absolute; inset: -2px; pointer-events: none; border: var(--rule-hair) solid var(--hit); border-radius: 2px; -webkit-mask: conic-gradient(at 9px 9px, transparent 75%, var(--color-ink) 0) 0 0 / calc(100% - 9px) calc(100% - 9px); mask: conic-gradient(at 9px 9px, transparent 75%, var(--color-ink) 0) 0 0 / calc(100% - 9px) calc(100% - 9px); animation: close 1000ms var(--ease-out) forwards; }
-@keyframes close { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
-@keyframes tint { 30% { background-color: color-mix(in oklab, var(--hit) 7%, transparent); } }
-.btn.is-hit::after { border-radius: var(--radius-pill); -webkit-mask: none; mask: none; }
-
 /* its computer */
 .hud { background: var(--color-paper); border-top: var(--rule-hair) solid var(--color-rule-2); border-radius: var(--radius-panel) var(--radius-panel) 0 0; }
 .hud::before { background: linear-gradient(to bottom, transparent, var(--color-paper-2)); }
@@ -151,7 +137,6 @@ html[data-state="stuck"] .mark .mark-end { fill: var(--point-mid); }
 #goals > li:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -4px; border-radius: 10px; }
 .nav-note { background: var(--color-paper-3); color: var(--color-ink-2); box-shadow: inset 0 0 0 var(--rule-hair) var(--color-rule-2); }
 #upcoming .up-more { color: var(--color-ink-2); }
-.step.is-new.is-now .step-s { animation: type 300ms var(--ease-out) calc(var(--land) + 80ms) both, breathe 1.6s var(--ease-in-out) calc(var(--land) + 480ms) infinite; }
 #upcoming .kind { background: var(--point-mid); border-radius: 1.5px; }
 /* the next scheduled job: the bright point and a time in ink */
 #upcoming > li:first-child .kind { background: var(--point-hi); animation: edge 1.6s var(--ease-in-out) infinite; }

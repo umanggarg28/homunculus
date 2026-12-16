@@ -52,7 +52,7 @@ html.js[data-intro] .pg .say { justify-items: start; }
 /* About you: sections, the one that needs you first */
 .sec { margin-top: var(--space-lg); }
 .sec-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-sm); padding: 0 0 var(--space-xs); }
-.sec-head h2 { max-width: none; font-size: var(--text-lg); font-weight: 300; letter-spacing: -0.015em; color: var(--color-ink); }
+.sec-head h2 { max-width: none; font-size: var(--text-lg); font-weight: 530; letter-spacing: -0.035em; color: var(--color-ink); }
 .sec-head .note { font-size: 0.8125rem; color: var(--color-muted); text-align: right; }
 .sec-note { margin: var(--space-xs) 0 0; font-size: 0.8125rem; color: var(--color-muted); }
 .sec-note.is-attn { color: var(--color-attn); }

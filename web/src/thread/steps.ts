@@ -51,7 +51,7 @@ export function stepWords(step: ToolStep): StepWords {
 
 /** A step's duration the way the card shows it. */
 export function seconds(ms: number): string {
-  return `${(ms / 1000).toFixed(1)} s`;
+  return ms<100?"<0.1 s":`${(ms / 1000).toFixed(1)} s`;
 }
 
 /** The card's header tag: where the work is, or how it ended. */
@@ -60,5 +60,5 @@ export function workTag(steps: ToolStep[], running: boolean): { tone: "now" | "o
   if (running) return { tone: "now", text: `Step ${steps.length}` };
   if (steps[steps.length - 1]?.outcome === "waiting") return { tone: "wait", text: "Waiting on you" };
   if (failed) return { tone: "bad", text: failed === 1 ? `${steps.length} steps, one failed` : `${steps.length} steps, ${failed} failed` };
-  return { tone: "ok", text: steps.length === 1 ? "One step" : `${steps.length} steps` };
+  return { tone: "ok", text: steps.length === 1 ? "One action" : `${steps.length} actions` };
 }

@@ -6,7 +6,17 @@
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/icon-192.svg" />
     <link rel="manifest" href="/manifest.json" />
-    <meta name="theme-color" content="#0b1013" />
+    <meta name="theme-color" content="#101010" />
+    <meta name="color-scheme" content="dark light" />
+    <style>html { color-scheme: dark; background: #101010 } html[data-theme="light"] { color-scheme: light; background: #f2f5fb }</style>
+    <script>
+      try {
+        if (localStorage.getItem("homunculus-theme") === "light") {
+          document.documentElement.dataset.theme = "light";
+          document.querySelector('meta[name="theme-color"]').content = "#f2f5fb";
+        }
+      } catch {}
+    </script>
     <script>
       /* Before the first paint: the opening plays only on a session's first load of Now,
          and not at all for people who ask for less motion. It belongs to Now, so
@@ -29,12 +39,6 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Homunculus" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Geologica:wght,CRSV,SHRP@200..500,0,0..100&family=Geist+Mono:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap"
-    />
     <title>Homunculus</title>
   </head>
   <body>

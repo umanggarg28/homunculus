@@ -1,4 +1,4 @@
-/* The agent-app layout, shared by every theme. One screen, no page scroll. Left: where you are going and what it does alone. Centre: its presence and what it is saying, the conversation, and its computer rising on demand. Right: what needs you and its activity. Work travels between them as particles on one overlay. No colour or font here: themes supply the material. */
+/* Desktop panels scroll independently. Mobile views share the same screen. */
 :root { --bar-h: 57px; --app-pad: var(--space-md); --core: clamp(150px, 22dvh, 200px); }
 html, body { height: 100%; }
 body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: var(--z-sticky-nav); background: var(--color-paper); }
@@ -163,7 +163,6 @@ html:not([data-ask="yes"]):not([data-ask="bad"]) .skip { display: none; }
 .msg-you.said .time { white-space: nowrap; }
 .skip { position: fixed; left: var(--space-md); top: var(--space-md); z-index: var(--z-tooltip); padding: var(--space-xs) var(--space-sm); border-radius: var(--radius-pill); translate: 0 -200%; }
 .skip:focus { translate: 0 0; }
-.list > li.is-hit::after { inset: 2px; }
 .activity .line { grid-row: 2; grid-column: 2; }
 .activity .fig { grid-row: 2; grid-column: 3; align-self: baseline; }
 .badge { display: inline-block; padding: 1px var(--space-xs); border-radius: var(--radius-pill); }
@@ -187,35 +186,23 @@ html:not([data-ask="yes"]):not([data-ask="bad"]) .skip { display: none; }
 .dock[open] > .ask-body { position: absolute; left: 0; right: 0; bottom: 100%; z-index: var(--z-raised); max-height: calc(100dvh - var(--stage-h) - 200px); overflow-y: auto; padding-top: var(--space-md); }
 .seg button:focus-visible { outline-offset: -2px; }
 
-/* the overlay work travels on, and the chip that holds the mock controls */
-.bus { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: calc(var(--z-dropdown) - 10); }
-/* the opening: the presence first, then each part unfolds where the bus reaches it */
+
 .rail, .side, .thread, .composer, .talk-hint, .nav, .status { transition: opacity 700ms var(--ease-out), transform 700ms var(--ease-out); }
 :root { --stage-h: calc(var(--core) + var(--space-md) * 2 + 1px); }
 .center { isolation: isolate; }
 .center::before, .center::after { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; transition: opacity 1100ms var(--ease-out); }
 .stage { transition: transform 1100ms var(--ease-out); }
-html.js[data-intro="0"] .center { overflow: visible; }
-html.js[data-intro="0"] .stage { transform: translate(var(--ix, 0), var(--iy, 0)) scale(1.12); }
-html.js[data-intro="0"] .center::before, html.js[data-intro="0"] .center::after { opacity: 0; }
-html.js:is([data-intro="0"], [data-intro="a"]) .stage { border-bottom-color: transparent; }
-html.js:is([data-intro="0"], [data-intro="a"], [data-intro="1"], [data-intro="2"]) .tabbar { opacity: 0; }
-html.js:is([data-intro="0"], [data-intro="a"]) :is(.rail, .side, .thread, .composer, .talk-hint, .nav, .status),
-html.js[data-intro="1"] :is(.side, .thread, .composer, .talk-hint, .nav, .status),
-html.js[data-intro="2"] :is(.thread, .composer, .talk-hint, .nav, .status) { opacity: 0; transform: translateY(10px); }
 /* focus: a spotlight for its key moments. Everything except the presence and the one thing that matters dims in place;
    nothing moves or leaves, so it reads as the agent pointing, not the page breaking. Talking keeps the composer lit. */
 :root { --ease-dim: cubic-bezier(0.45, 0, 0.2, 1); }
-.bus, .rail > *, .side > *, .thread, .composer, .talk-hint, .ask-dock, .live-chip, .hud { transition: opacity 1000ms var(--ease-dim), filter 1000ms var(--ease-dim); }
+.rail > *, .side > *, .thread, .composer, .talk-hint, .ask-dock, .live-chip, .hud { transition: opacity 1000ms var(--ease-dim), filter 1000ms var(--ease-dim); }
 html.js[data-focus] :is(.rail > *, .side > *, .thread, .talk-hint, .live-chip, .hud):not(.is-spot, .devchip),
 html.js[data-focus]:not([data-focus="voice"]) :is(.composer, .ask-dock):not(.is-spot) { opacity: 0.4; filter: saturate(0.6); transition-duration: 1200ms; }
-html.js[data-focus] .bus { opacity: 0.5; }
 /* the chip that points at the live step when you have scrolled away from it */
 .center.has-chip .thread { -webkit-mask-image: linear-gradient(to bottom, transparent 0, var(--color-ink) var(--space-xl), var(--color-ink) calc(100% - var(--space-2xl)), transparent 100%); mask-image: linear-gradient(to bottom, transparent 0, var(--color-ink) var(--space-xl), var(--color-ink) calc(100% - var(--space-2xl)), transparent 100%); }
 .live-chip { position: absolute; left: 50%; translate: -50% 0; z-index: 3; display: inline-flex; align-items: center; gap: var(--space-xs); min-height: 36px; padding: 0 var(--space-sm) 0 var(--space-sm); border: 0; border-radius: var(--radius-pill); font: inherit; font-size: var(--text-sm); cursor: pointer; animation: up var(--dur-long) var(--ease-out) both; }
 .live-chip svg { width: 14px; height: 14px; }
 .live-dot { width: 6px; height: 6px; flex: none; }
-.fx { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: var(--z-dropdown); }
 .devchip { position: fixed; left: max(var(--space-md), env(safe-area-inset-left, 0px)); bottom: max(var(--space-md), env(safe-area-inset-bottom, 0px)); z-index: var(--z-toast); font-size: var(--text-xs); }
 .devchip summary { cursor: pointer; list-style: none; padding: var(--space-2xs) var(--space-sm); min-height: 32px; display: inline-flex; align-items: center; }
 .devchip summary::-webkit-details-marker { display: none; }
@@ -224,13 +211,6 @@ html.js[data-focus] .bus { opacity: 0.5; }
 .select { min-height: 36px; padding-inline: var(--space-sm) var(--space-lg); font: inherit; font-size: var(--text-sm); }
 
 .is-new { animation: up var(--dur-long) var(--ease-out) both; }
-:root { --land: 940ms; }
-.step.is-new { animation: none; }
-.step.is-new > * { animation: arrive 360ms var(--ease-out) both; animation-delay: calc(var(--land) + var(--d, 0ms)); }
-@keyframes arrive { from { opacity: 0.38; } }
-.step.is-new > .step-body { --d: 40ms; } .step.is-new > .step-s { --d: 80ms; }
-.step.is-new::before { display: none; content: ""; position: absolute; left: var(--space-md); right: var(--space-md); top: 50%; height: 2px; pointer-events: none; animation: slot-out 120ms linear both; animation-delay: var(--land); }
-@keyframes slot-out { to { opacity: 0; } }
 @keyframes up { from { opacity: 0; transform: translateY(6px); } }
 .hud:not([hidden]) { animation: sheet var(--dur-long) var(--ease-out); }
 @keyframes sheet { from { opacity: 0; transform: translateY(24px); } }
@@ -255,10 +235,6 @@ html.js[data-focus] .bus { opacity: 0.5; }
   .say { min-height: 3.1rem; }
   .talk { min-width: 6rem; }
   .stage .voice .say, .stage .voice .say[data-len="m"] { font-size: 1.15rem; }
-  /* the phone opening is a stacked composition: the presence above a centred line */
-  html.js[data-intro="0"] .stage { --core: 168px; grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; }
-  html.js[data-intro="0"] .voice { align-items: center; max-width: 22ch; }
-  html.js[data-intro="0"] .say { max-width: none; justify-items: center; }
   .app { grid-template-columns: minmax(0, 1fr); grid-template-areas: "v" "tab"; min-height: 480px; padding-inline: max(var(--space-xs), env(safe-area-inset-left, 0px)) max(var(--space-xs), env(safe-area-inset-right, 0px)); }
   .side { grid-area: v; }
   .app:not([data-view="side"]) .side { display: none; }

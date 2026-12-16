@@ -1,0 +1,759 @@
+.focus-link {
+  color: var(--ink);
+  font-size: 13px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.vision {
+  --burn: var(--signal);
+  --soft: var(--muted);
+  --paper: var(--surface);
+  height: 100dvh;
+  min-height: 520px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  isolation: isolate;
+  background: radial-gradient(ellipse at 46% 41%, var(--surface) 0%, var(--page) 48%, var(--dim) 120%);
+  color: var(--ink-deep);
+  position: relative;
+}
+.vision:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  background: radial-gradient(var(--stroke) 0.7px, transparent 1px) center/21px 21px;
+  mask-image: linear-gradient(transparent 4%, black 29%, black 76%, transparent 96%);
+}
+.vision :where(button:not(.btn)) {
+  color: inherit;
+  cursor: pointer;
+  background: none;
+  font: inherit;
+  border: 0;
+  padding: 0;
+}
+.vision button:focus-visible,
+.vision a:focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: 4px;
+}
+.vision a {
+  color: inherit;
+  text-decoration: none;
+}
+.vision small,
+.paper-tools,
+.vision .surface header small {
+  font: 11px var(--font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--soft);
+}
+.vision-bar,
+.vision-actions,
+.paper-tools,
+.focus-time,
+.focus-rail,
+.focus-rail button,
+.try-live,
+.focus-chat header,
+.focus-raw header {
+  display: flex;
+  align-items: center;
+}
+.vision-bar {
+  padding: 0 2.4vw;
+  gap: 22px;
+  height: 76px;
+  position: relative;
+  z-index: 6;
+  flex: none;
+}
+.vision .wordmark {
+  margin: 0;
+  font-size: 19px;
+}
+.v-divider {
+  height: 18px;
+  width: 1px;
+  background: var(--edge);
+}
+.vision .v-brief {
+  font-size: 14px;
+  color: var(--muted);
+  max-width: min(39vw, 610px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.v-brief span {
+  color: var(--soft);
+  margin-left: 8px;
+}
+.vision-actions {
+  margin-left: auto;
+  gap: 20px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.vision-actions a:last-child {
+  display: grid;
+  place-content: center;
+  border-radius: 50%;
+  width: 35px;
+  height: 35px;
+  border: 1px solid var(--edge);
+}
+.vision-actions button:first-child,
+.vision-actions a:first-child {
+  font: 11px var(--font-mono);
+  background: var(--dim);
+  padding: 6px 12px;
+  border-radius: 20px;
+}
+.full-brief,
+.focus-chat,
+.vision .focus-raw {
+  background: var(--paper);
+  border: 1px solid var(--stroke);
+  box-shadow: 0 12px 44px #07090a1c;
+  border-radius: 16px;
+  padding: 24px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.full-brief {
+  position: absolute;
+  top: 90%;
+  left: 16%;
+  max-width: min(76vw, 500px);
+  max-height: 45vh;
+}
+.full-brief p {
+  margin: 10px 0 0;
+}
+.focus-space {
+  flex: 1;
+  position: relative;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+}
+.focus-layout {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 1fr min(49vw, 735px) 1fr;
+  align-items: center;
+}
+.focal-sheet {
+  position: relative;
+  min-height: 0;
+  align-self: stretch;
+  margin-block: clamp(34px, 5vh, 72px) 3vh;
+  z-index: 2;
+}
+.paper-tools {
+  position: absolute;
+  top: -32px;
+  left: 4px;
+  right: 4px;
+  gap: 18px;
+}
+.paper-tools span {
+  margin-right: auto;
+}
+.vision .paper-tools button {
+  font: 12px var(--font-body);
+  letter-spacing: 0;
+}
+.vision .surface {
+  position: relative;
+  height: 100%;
+  background: linear-gradient(117deg, var(--mist), var(--surface) 53%, var(--surface));
+  border: 1px solid var(--stroke);
+  border-radius: 5px;
+  box-shadow:
+    0 2px 1px var(--stroke),
+    0 5px 0 -2px var(--surface),
+    0 6px 1px -2px var(--stroke),
+    0 21px 42px -18px #07090a38,
+    0 4px 26px #07090a0a;
+}
+.vision .surface header {
+  padding: 18px clamp(21px, 3vw, 60px);
+  gap: 10px;
+}
+.vision .surface header h3 {
+  font: 13px var(--font-mono);
+  margin: 0;
+}
+.vision .surface header small {
+  font-size: 10px;
+  color: var(--action);
+  display: block;
+}
+.vision .surface .text-action {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--soft);
+}
+.vision .surface .text-action.quote {
+  background: transparent;
+  color: var(--body-ink);
+  border-left: 1px solid var(--stroke);
+  border-radius: 0;
+  padding-left: 12px;
+}
+.vision .surface .sheet-body {
+  padding: clamp(28px, 4.8vh, 70px) clamp(24px, 4vw, 70px);
+  font-size: clamp(15px, 1.12vw, 18px);
+}
+.vision .notepage h4 {
+  font: 570 clamp(38px, 4.2vw, 68px)/1.03 var(--font-display);
+  letter-spacing: -0.052em;
+  margin: 0 0 9px;
+}
+.vision .notepage h5 {
+  margin: clamp(20px, 3.6vh, 41px) 0 10px;
+  font: 540 clamp(17px, 1.42vw, 23px) var(--font-body);
+  letter-spacing: -0.04em;
+}
+.vision .notepage p {
+  font: 400 clamp(17px, 1.46vw, 23px)/1.5 var(--font-body);
+  letter-spacing: -0.012em;
+  margin-bottom: 14px;
+  color: var(--body-ink);
+}
+.vision .notepage p:has(mark) {
+  margin-top: clamp(15px, 3vh, 36px);
+  color: var(--ink);
+}
+.vision .notepage mark {
+  background: linear-gradient(transparent 8%, var(--wash) 8%, var(--wash) 92%, transparent 92%);
+  color: inherit;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  padding: 3px 2px;
+}
+.vision .notepage .note-task {
+  display: flex;
+  gap: 13px;
+  line-height: 1.6;
+  text-align: left;
+  padding: 6px 0;
+}
+.vision .notepage .note-task:disabled {
+  cursor: default;
+}
+.vision .notepage .note-task i {
+  margin-top: 5px;
+}
+.vision .note-task[data-done="true"] i {
+  background: var(--body-ink);
+  border-color: var(--body-ink);
+}
+.vision .tally {
+  height: 63px;
+  width: 63px;
+}
+.finding {
+  position: relative;
+  padding: 0 3.5vw 0 5vw;
+  max-height: 72%;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.finding small {
+  color: var(--action);
+}
+.finding p,
+.prompt-slip p {
+  font: 510 clamp(22px, 2.12vw, 36px)/1.18 var(--font-display);
+  letter-spacing: -0.035em;
+  overflow-wrap: anywhere;
+  margin: 16px 0;
+}
+.finding p {
+  display: -webkit-box;
+  -webkit-line-clamp: 7;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.vision .finding button,
+.vision .pile-open {
+  font-size: 13px;
+  color: var(--muted);
+  padding: 6px 0;
+  display: block;
+}
+.vision .finding button:hover,
+.vision .pile-open:hover,
+.vision-bar button:hover,
+.vision .paper-tools button:hover,
+.focus-link:hover {
+  color: var(--burn);
+}
+.source-pile {
+  min-width: 0;
+  margin-right: 4.5vw;
+  text-align: center;
+}
+.prompt-slip {
+  padding-left: 4vw;
+  text-align: left;
+  max-height: 42vh;
+  overflow: auto;
+}
+.prompt-slip p {
+  font-size: clamp(19px, 1.65vw, 29px);
+  color: var(--soft);
+}
+.paper-stack {
+  position: relative;
+  width: 86%;
+  margin: 30px auto 24px;
+  height: clamp(190px, 30vh, 342px);
+  perspective: 1100px;
+}
+.vision .peripheral {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  padding: 22px 10%;
+  background: var(--surface);
+  box-shadow:
+    0 5px 18px #07090a16,
+    0 1px 1px #07090a28;
+  border-radius: 3px;
+  border: 1px solid var(--stroke);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: 6px;
+  text-align: left;
+  transform: translateX(-39%) rotate(-18deg) scale(0.84);
+  opacity: 0.45;
+  filter: blur(2px);
+}
+.vision .peripheral:nth-child(2) {
+  transform: translateX(-21%) rotate(-12deg) scale(0.92);
+  opacity: 0.69;
+  z-index: 1;
+  filter: blur(1px);
+}
+.vision .peripheral:first-child {
+  transform: rotate(-5deg) rotateY(13deg);
+  opacity: 0.85;
+  z-index: 2;
+  filter: blur(0.55px);
+}
+.vision .peripheral:hover,
+.vision .peripheral:focus-visible {
+  filter: none;
+  opacity: 1;
+  z-index: 3;
+  transform: rotate(-2deg) translateY(-8px);
+}
+.vision .peripheral small {
+  font-size: 10px;
+  border-bottom: 1px solid var(--color-rule);
+  padding-bottom: 9px;
+  width: 100%;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.vision .peripheral b {
+  font: 470 22px/1.1 var(--font-display);
+  letter-spacing: -0.04em;
+  margin: 8px 0;
+}
+.vision .peripheral span {
+  font: 12px/1.5 var(--font-display);
+  color: var(--muted);
+}
+.vision .pile-open {
+  margin: auto;
+  max-width: 90%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.focus-controls {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 18px;
+  padding: 10px 24px 3.6vh;
+  position: relative;
+  z-index: 3;
+}
+.focus-time {
+  max-width: 100%;
+  gap: 20px;
+}
+.vision .play-run {
+  flex: none;
+  font-size: 12px;
+}
+.focus-rail {
+  min-width: 0;
+  overflow: auto;
+  gap: 5px;
+  scrollbar-width: thin;
+}
+.vision .focus-rail button {
+  gap: 5px;
+  font: 11px var(--font-mono);
+  white-space: nowrap;
+  color: var(--muted);
+  min-height: 34px;
+  padding: 5px 10px;
+  border-radius: 8px;
+}
+.vision .focus-rail b {
+  font-weight: 450;
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.vision .focus-rail i {
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  width: 7px;
+  height: 7px;
+}
+.vision .focus-rail button[aria-current="step"] {
+  background: var(--wash);
+  color: var(--action);
+}
+.focus-rail [aria-current="step"] i {
+  background: var(--burn);
+  border-color: var(--burn);
+}
+.vision .focus-rail button:hover {
+  background: var(--dim);
+}
+.focus-compose {
+  width: min(680px, 100%);
+  background: var(--surface);
+  border: 1px solid var(--stroke);
+  border-radius: 36px;
+  box-shadow:
+    0 5px 18px #07090a12,
+    0 1px 2px #07090a11;
+}
+.vision .try-live {
+  padding: 10px 10px 10px 26px;
+  width: 100%;
+  justify-content: space-between;
+  font-size: 15px;
+  color: var(--soft);
+}
+.vision .try-live b,
+.vision .send {
+  color: var(--on-signal);
+  background: var(--ink-deep);
+  border-radius: 30px;
+  font: 460 13px var(--font-body);
+  padding: 12px 20px;
+}
+.vision .composer {
+  margin: 0;
+  padding: 9px 10px 9px 24px;
+  box-shadow: none;
+  background: transparent;
+}
+.vision .send {
+  padding: 0;
+  width: 42px;
+  height: 42px;
+}
+.vision .send:disabled {
+  background: var(--dim);
+  color: var(--muted);
+}
+.vision .talk-hint {
+  display: none;
+}
+.focus-chat {
+  position: absolute;
+  z-index: 9;
+  right: 2vw;
+  top: 0;
+  bottom: 0;
+  width: min(430px, 95vw);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.focus-chat header,
+.focus-raw header {
+  justify-content: space-between;
+}
+.focus-chat > div {
+  overflow: auto;
+  flex: 1;
+}
+.focus-chat > div > div {
+  padding: 15px 0;
+}
+.focus-chat .v-user {
+  background: var(--page);
+  padding: 12px;
+  border-radius: 9px;
+}
+.vision .focus-raw {
+  max-width: min(90vw, 810px);
+  width: 100%;
+  max-height: 82dvh;
+}
+.vision .focus-raw::backdrop {
+  background: #07090a65;
+  backdrop-filter: blur(10px);
+}
+.vision .focus-raw pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: 14px/1.6 var(--font-mono);
+}
+.vision .focus-raw button {
+  font-size: 13px;
+  text-decoration: underline;
+}
+.focus-empty {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  max-width: 740px;
+  max-height: 100%;
+  overflow: auto;
+}
+.focus-empty h1 {
+  font: 570 clamp(36px, 4vw, 68px)/1 var(--font-display);
+  letter-spacing: -0.055em;
+  margin: 10px;
+}
+.focus-empty p {
+  color: var(--soft);
+  max-width: 52ch;
+  white-space: pre-wrap;
+}
+.decision-focus {
+  position: absolute;
+  inset: 2vh max(2vw, calc((100% - 620px) / 2));
+  background: var(--paper);
+  border-radius: 20px;
+  padding: 18px;
+  overflow: auto;
+  box-shadow: 0 0 90px #07090a22;
+}
+
+.vision[data-zoom="true"] .focus-layout {
+  grid-template-columns: 1fr min(84vw, 1050px) 1fr;
+}
+.vision[data-zoom="true"] :is(.finding, .source-pile) {
+  visibility: hidden;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .vision .surface {
+    animation: focus-in 0.38s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .vision .finding {
+    animation: focus-in 0.45s ease-out;
+  }
+  .vision .peripheral {
+    transition:
+      transform 0.32s,
+      filter 0.32s;
+  }
+  .vision .focus-layout {
+    transition: grid-template-columns 0.42s;
+  }
+  @keyframes focus-in {
+    from {
+      opacity: 0.1;
+      transform: translateY(8px) scale(0.98);
+      filter: blur(4px);
+    }
+  }
+}
+@media (max-width: 940px) {
+  .vision .v-divider,
+  .vision .v-brief,
+  .source-pile {
+    display: none;
+  }
+  .focus-layout {
+    grid-template-columns: 66% 1fr;
+    padding-left: 4vw;
+  }
+  .vision[data-zoom="true"] .focus-layout {
+    display: block;
+    position: absolute;
+    inset: 0 6% 0 0;
+  }
+  .vision[data-zoom="true"] .focal-sheet {
+    position: absolute;
+    inset: 0 0 0 4%;
+  }
+  .focus-rail button:not([aria-current="step"]) b {
+    display: none;
+  }
+}
+@media (max-width: 640px) {
+  .vision-bar {
+    height: 58px;
+    gap: 6px;
+    padding: 0 14px;
+  }
+  .vision-bar .wordmark {
+    font-size: 0;
+    gap: 0;
+  }
+  .vision-actions {
+    gap: 12px;
+  }
+  .focus-layout {
+    display: flex;
+    flex-direction: column;
+    padding: 0 18px;
+  }
+  .focal-sheet {
+    flex: 1;
+    margin: 34px 0 12px;
+  }
+  .vision .surface header {
+    padding: 12px 16px;
+  }
+  .vision .surface .sheet-body {
+    padding: 20px;
+  }
+  .vision .notepage h4 {
+    font-size: 34px;
+  }
+  .vision .notepage h5 {
+    font-size: 17px;
+  }
+  .vision .notepage .note-task {
+    padding: 3px 0;
+    font-size: 13px;
+  }
+  .finding {
+    padding: 4px;
+    width: 100%;
+    max-height: 116px;
+  }
+  .finding p {
+    font-size: 21px;
+    margin: 4px 0;
+    -webkit-line-clamp: 2;
+  }
+  .vision .finding button {
+    display: inline;
+    margin-right: 9px;
+    font-size: 11px;
+    padding: 0;
+  }
+  .focus-time {
+    gap: 6px;
+  }
+  .focus-controls {
+    gap: 8px;
+    padding: 4px 12px 14px;
+  }
+  .vision .try-live {
+    font-size: 13px;
+    padding: 6px 6px 6px 15px;
+  }
+  .vision .try-live b {
+    padding: 10px 15px;
+  }
+  .vision .focus-rail button {
+    padding-inline: 7px;
+  }
+  .focus-link {
+    margin-left: auto;
+  }
+}
+.vision .surface .text-action.quote:hover {
+  color: var(--burn);
+}
+.vision .compare-trigger {
+  font-size: 12px;
+  padding: 7px 14px;
+  border-radius: 24px;
+  border: 1px solid var(--stroke);
+  margin-top: 6px;
+}
+.vision .compare-trigger:hover {
+  background: var(--paper);
+}
+.vision[data-compare="true"] .focus-layout {
+  inset-inline: 6%;
+  grid-template-columns: 1fr 1fr;
+  gap: 3vw;
+}
+.vision[data-compare="true"] :is(.source-pile, .finding) {
+  display: none;
+}
+.comp-sheet {
+  position: relative;
+  margin-block: clamp(34px, 5vh, 72px) 3vh;
+  align-self: stretch;
+  min-height: 0;
+}
+.comp-sheet .surface {
+  background: var(--mist);
+}
+.vision .surface .sheet-body mark {
+  scroll-margin: 24px;
+}
+.vision .surface:has(mark) .sheet-body {
+  scroll-padding: 15px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .vision .surface mark {
+    background-repeat: no-repeat;
+    animation: swipe 0.65s cubic-bezier(0.2, 0.6, 0.2, 1);
+  }
+  @keyframes swipe {
+    from {
+      background-size: 0 100%;
+    }
+    to {
+      background-size: 100% 100%;
+    }
+  }
+}
+@media (max-height: 790px) {
+  .vision .surface .sheet-body {
+    padding-block: 22px;
+  }
+  .vision .notepage .note-task {
+    padding-block: 4px;
+  }
+  .vision .notepage h4 {
+    font-size: 42px;
+  }
+  .vision .notepage h5 {
+    margin: 15px 0 8px;
+  }
+  .vision .notepage p:has(mark) {
+    margin-top: 16px;
+  }
+  .vision-bar {
+    height: 60px;
+  }
+  .focus-controls {
+    gap: 12px;
+    padding-block: 6px 16px;
+  }
+}

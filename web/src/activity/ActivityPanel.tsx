@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { SymbolFor, stationFor } from "@/studio/Station";
+import { useCallback, useEffect, useState } from "react";
 import { api, type Job, type Rating, type MonthBudget } from "@/lib/api";
 import { useTurnEvents } from "@/lib/turnEvents";
 import { useWaker } from "@/hooks/useWaker";
 import { WakerControls } from "@/shell/Nav";
 import type { ToolStep } from "@/lib/toolSteps";
-import { send as sendTrace } from "@/presence/overlay";
 import { stepWords } from "@/thread/steps";
 
 // The agent can work while you look elsewhere, so the list is read on a timer as well
@@ -12,8 +12,6 @@ import { stepWords } from "@/thread/steps";
 const REFRESH_MS = 10_000;
 const REPLY_PREVIEW = 280;
 const TITLE_MAX = 80;
-// A column of the chart is one point per step, up to this many.
-const COLUMN_MAX = 8;
 
 const hhmm = (iso: string) => {
   const d = new Date(iso);
@@ -21,7 +19,7 @@ const hhmm = (iso: string) => {
 };
 const duration = (a: string, b: string) => {
   const s = Math.max(0, (Date.parse(b) - Date.parse(a)) / 1000);
-  return s < 60 ? `${s.toFixed(1)} s` : `${Math.floor(s / 60)} min ${Math.round(s % 60)} s`;
+  return s < 0.1 ? "<0.1 s" : s < 60 ? `${s.toFixed(1)} s` : `${Math.floor(s / 60)} min ${Math.round(s % 60)} s`;
 };
 const isToday = (iso: string | null) => !!iso && new Date(iso).toDateString() === new Date().toDateString();
 const plural = (n: number, one: string, many: string) => (n === 1 ? `one ${one}` : `${n} ${many}`);
@@ -52,7 +50,9 @@ const LIMIT_WORDS: Record<string, string> = {
 
 function jobLine(job: Job): string {
   const failed = job.steps.filter((s) => s.outcome === "failed").length;
-  const parts = [job.steps.length ? (job.steps.length === 1 ? "One step" : `${job.steps.length} steps`) : "No steps"];
+  const parts = [
+    job.steps.length === 0 ? "No actions" : job.steps.length === 1 ? "One action" : `${job.steps.length} actions`,
+  ];
   if (failed) parts.push(failed === 1 ? "one failed" : `${failed} failed`);
   if (job.ended) parts.push(duration(job.started, job.ended));
   if (typeof job.cost === "number") parts.push(dollars(job.cost));
@@ -99,7 +99,13 @@ function Rate({ job, onRated }: { job: Job; onRated: (job: Job) => void }) {
       }}
     >
       <svg viewBox="0 0 24 24" aria-hidden="true" style={rating === "down" ? { transform: "rotate(180deg)" } : undefined}>
-        <path d="M7 11v9H4v-9zM7 11l4-7c1.4 0 2.3 1 2 2.4L12.4 10H18a2 2 0 0 1 2 2.3l-1.2 6A2 2 0 0 1 16.8 20H7" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+        <path
+          d="M7 11v9H4v-9zM7 11l4-7c1.4 0 2.3 1 2 2.4L12.4 10H18a2 2 0 0 1 2 2.3l-1.2 6A2 2 0 0 1 16.8 20H7"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinejoin="round"
+        />
       </svg>
     </button>
   );
@@ -136,54 +142,39 @@ function Rate({ job, onRated }: { job: Job; onRated: (job: Job) => void }) {
   );
 }
 
-/** Today's jobs as columns of points, one point per step, from the hour of the first
- *  job to now, so a busy hour spreads out instead of piling up at one edge. A failed
- *  job's column is red, a running one is lime, a decision is quiet. */
-function DayChart({ jobs }: { jobs: Job[] }) {
-  const today = jobs.filter((j) => isToday(j.ended ?? j.started));
-  const first = today.reduce((m, j) => Math.min(m, Date.parse(j.started)), Date.now());
-  const start = new Date(first);
-  start.setMinutes(0, 0, 0);
-  const span = Math.max(60 * 60_000, Date.now() - start.getTime());
-  const W = 100;
-  return (
-    <div className="day">
-      <svg className="day-chart" viewBox={`0 0 ${W} 40`} preserveAspectRatio="none" role="img" aria-label={`Today’s jobs since ${hhmm(start.toISOString())}, by the time each finished: ${today.length}.`}>
-        {today.map((j) => {
-          const at = Date.parse(j.ended ?? j.started) - start.getTime();
-          const x = 1 + ((W - 2) * at) / span;
-          const n = Math.max(1, Math.min(COLUMN_MAX, j.steps.length));
-          const tone = !j.ended ? "live" : j.error || j.steps.some((s) => s.outcome === "failed") ? "bad" : j.notice ? "quiet" : "ok";
-          return Array.from({ length: n }, (_, k) => <rect key={`${j.job}-${k}`} className={`pt pt--${tone}`} x={x - 0.6} y={37 - k * 4.4} width={1.2} height={2.6} rx={0.3} />);
-        })}
-        <line className="day-base" x1="0" x2={W} y1="39.5" y2="39.5" />
-      </svg>
-      <div className="day-axis" aria-hidden="true">
-        <span>{hhmm(start.toISOString())}</span>
-        <span>Now</span>
-      </div>
-    </div>
-  );
-}
-
-/** What the agent did, newest first, read from the activity log. Each job opens into
- *  its steps, its reply and a rating, so the agent can learn what good work looks like. */
-export function ActivityPanel() {
+export function ActivityPanel({
+  history,
+  selected,
+  visible,
+  query,
+  filter,
+  onInspect,
+  onJobs,
+  onReplay,
+}: {
+  history: boolean;
+  selected?: string | null;
+  visible: Job[];
+  query: string;
+  filter: (q: string) => void;
+  onInspect?: (job: Job | null) => void;
+  onJobs: (jobs: Job[]) => void;
+  onReplay?: (job: Job) => void;
+}) {
   const [jobs, setJobs] = useState<Job[] | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const { events } = useTurnEvents(1);
-  const list = useRef<HTMLOListElement>(null);
-  const lastEnded = useRef<string | null>(null);
-
   const [month, setMonth] = useState<MonthBudget | null>(null);
   const refresh = useCallback(async () => {
     try {
-      setJobs(await api.activity());
+      const list = await api.activity();
+      setJobs(list);
+      onJobs(list);
       setMonth(await api.budget());
     } catch {
       // Unreachable server: keep the last list rather than showing an empty one.
     }
-  }, []);
+  }, [onJobs]);
   useEffect(() => {
     refresh();
     const timer = setInterval(refresh, REFRESH_MS);
@@ -193,16 +184,6 @@ export function ActivityPanel() {
     if (events.length) refresh();
   }, [events, refresh]);
 
-  // When a job finishes, its result travels from the presence to its row.
-  useEffect(() => {
-    const newest = jobs?.find((j) => j.ended);
-    if (!newest) return;
-    if (lastEnded.current !== null && lastEnded.current !== newest.job) {
-      sendTrace(list.current?.querySelector(`[data-job="${newest.job}"]`) ?? null, "ok");
-    }
-    lastEnded.current = newest.job;
-  }, [jobs]);
-
   const replace = (updated: Job) => setJobs((now) => now?.map((j) => (j.job === updated.job ? updated : j)) ?? null);
   const today = (jobs ?? []).filter((j) => j.ended && isToday(j.ended));
   const steps = today.reduce((n, j) => n + j.steps.length, 0);
@@ -211,38 +192,93 @@ export function ActivityPanel() {
   return (
     <>
       <div className="panel-head">
-        <h2 id="act-h">Activity</h2>
-        <span className="note">{jobs === null ? "" : `${jobs.length} recent`}</span>
+        <h2 id="act-h">{history ? "Recent runs" : "Activity"}</h2>
+        <span className="note">{!jobs?.length ? "" : `${jobs.length} recent`}</span>
       </div>
-      <div className="sum">
-        <div>
-          <p className="sum-cap">Today</p>
-          <p className="sum-fig">
-            <span className="sum-n">{today.length}</span> <span>{today.length === 1 ? "job" : "jobs"}</span>
-          </p>
-          <p className="sum-line">{today.length ? `${plural(steps, "step", "steps")}${failed ? `, ${plural(failed, "failed", "failed")}` : ", none failed"}.` : "Nothing finished yet today."}</p>
+      {(!!jobs?.length || month) && (
+        <div className="sum">
+          {!today.length ? (
+            <p className="sum-line">No completed runs today</p>
+          ) : (
+            <div>
+              <p className="sum-cap">Today</p>
+              <p className="sum-fig">
+                <span className="sum-n">{today.length}</span> <span>{today.length === 1 ? "run" : "runs"}</span>
+              </p>
+              <p className="sum-line">
+                {`${plural(steps, "action", "actions")}${failed ? `, ${plural(failed, "failed", "failed")}` : ", none failed"}.`}
+              </p>
+            </div>
+          )}
+          {month && <MonthSpend month={month} />}
         </div>
-        {month && <MonthSpend month={month} />}
-      </div>
+      )}
       <NextWakeUps />
-      <DayChart jobs={jobs ?? []} />
-      {jobs?.length === 0 && <p className="act-empty">Work appears here as the agent does it.</p>}
-      <ol className="list activity" ref={list}>
-        {jobs?.map((job) => {
+
+      {jobs?.length === 0 && <p className="act-empty">Open a completed run to replay its actions or rate the result.</p>}
+      {history && (
+        <input
+          type="search"
+          className="history-search"
+          aria-label="Search history"
+          placeholder="Search requests, replies and actions"
+          value={query}
+          onChange={(e) => filter(e.target.value)}
+        />
+      )}
+      <ol className="list activity">
+        {(history ? visible : jobs)?.map((job) => {
           const isOpen = open === job.job;
           const live = !job.ended;
           const bad = !!job.error || job.steps.some((s) => s.outcome === "failed");
           return (
-            <li key={job.job} data-job={job.job} className={`${live ? "is-live" : ""}${bad ? " is-bad" : ""}${job.notice ? " is-notice" : ""}`}>
-              <span className="kind" aria-hidden="true" />
+            <li
+              key={job.job}
+              data-job={job.job}
+              data-active={history && job.job === (selected ?? visible[0]?.job)}
+              className={`${live ? "is-live" : ""}${bad ? " is-bad" : ""}${job.notice ? " is-notice" : ""}`}
+            >
+              <span className="job-icon">
+                <SymbolFor name={job.steps.length ? stationFor(job.steps[job.steps.length - 1]) : "Desk"} />
+              </span>
               <span className="name">
-                <button type="button" className="jobbtn" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : job.job)}>
+                <button
+                  type="button"
+                  className="jobbtn"
+                  aria-expanded={isOpen}
+                  onClick={() => {
+                    setOpen(isOpen ? null : job.job);
+                    onInspect?.(isOpen ? null : job);
+                  }}
+                >
                   {jobTitle(job)}
                 </button>
               </span>
-              <span className="when">{isToday(job.started) ? hhmm(job.started) : new Date(job.started).toLocaleDateString([], { day: "numeric", month: "short" })}</span>
+              <span className="when">
+                {isToday(job.started)
+                  ? hhmm(job.started)
+                  : new Date(job.started).toLocaleString([], {
+                      day: "numeric",
+                      month: "short",
+                      hour: "2-digit",
+                      minute: "2-digit",
+                      hour12: false,
+                    })}
+              </span>
               <span className="line">{jobLine(job)}</span>
-              <span className="fig">{live ? <span className="badge">Working</span> : job.feedback ? (job.feedback.rating === "up" ? "Good" : "Not good") : ""}</span>
+              <span className="fig">
+                {live ? (
+                  <span className="badge">Working</span>
+                ) : job.feedback ? (
+                  job.feedback.rating === "up" ? (
+                    "Good"
+                  ) : (
+                    "Not good"
+                  )
+                ) : (
+                  ""
+                )}
+              </span>
               {isOpen && (
                 <div className="act-more">
                   {job.notice && job.message && <p className="act-note">{job.message}</p>}
@@ -260,8 +296,17 @@ export function ActivityPanel() {
                       })}
                     </ol>
                   )}
-                  {job.reply && <p className="act-reply">{job.reply.length > REPLY_PREVIEW ? `${job.reply.slice(0, REPLY_PREVIEW)}…` : job.reply}</p>}
+                  {job.reply && (
+                    <p className="act-reply">
+                      {job.reply.length > REPLY_PREVIEW ? `${job.reply.slice(0, REPLY_PREVIEW)}…` : job.reply}
+                    </p>
+                  )}
                   {job.error && <p className="ask-error">{job.error}</p>}
+                  {onReplay && job.ended && job.steps.length > 0 && (
+                    <button type="button" className="btn btn--quiet" onClick={() => onReplay(job)}>
+                      Replay steps
+                    </button>
+                  )}
                   <Rate job={job} onRated={replace} />
                 </div>
               )}
@@ -269,6 +314,7 @@ export function ActivityPanel() {
           );
         })}
       </ol>
+      {history && query && <p className="no-runs">No matching runs.</p>}
     </>
   );
 }
@@ -308,9 +354,7 @@ function NextWakeUps() {
   return (
     <div className="wakeups">
       <p className="sum-line">
-        {status.paused
-          ? "Working on its own is paused."
-          : `Next wake-up at ${when(status.next_timer)}.`}{" "}
+        {status.paused ? "Working on its own is paused." : `Next wake-up at ${when(status.next_timer)}.`}{" "}
         {status.today.woken} of {status.today.cap} wake-ups today.
       </p>
       <div className="wake-here">
@@ -327,8 +371,8 @@ function NextWakeUps() {
       )}
       {missed.map((m) => (
         <p className="sum-line" key={`${m.skill}-${m.at}`}>
-          The routine {m.skill} did not run at {when(m.at)}: the computer was asleep, and
-          it was more than 2 hours late when it woke.
+          The routine {m.skill} did not run at {when(m.at)}: the computer was asleep, and it was more than 2 hours late when
+          it woke.
         </p>
       ))}
     </div>

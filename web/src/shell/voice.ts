@@ -22,9 +22,9 @@ export function greeting(hour: number): string {
 
 export function jobsToday(count: number | null): string {
   if (count === null) return "";
-  if (count === 0) return "No jobs yet today.";
-  if (count === 1) return "One job done today.";
-  return `${count} jobs done today.`;
+  if (count === 0) return "No runs yet today.";
+  if (count === 1) return "One run today.";
+  return `${count} runs today.`;
 }
 
 // The file, command or search a step acts on, short enough for the spoken line.

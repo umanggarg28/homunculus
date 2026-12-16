@@ -1,0 +1,609 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Homunculus: three ways to see a run</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    :root {
+      --paper: #f6f5ee;
+      --line: #d3d2c8;
+      --ink: #242623;
+      --rust: #db421b;
+      --mono: ui-monospace, "SF Mono", Menlo, monospace;
+    }
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font:
+        15px/1.5 -apple-system,
+        BlinkMacSystemFont,
+        system-ui,
+        sans-serif;
+    }
+    button {
+      font: inherit;
+      cursor: pointer;
+      border: 0;
+      color: inherit;
+      background: none;
+      padding: 0;
+    }
+    header,
+    nav,
+    footer,
+    .meta,
+    .tabs,
+    .step,
+    .legend {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    header {
+      height: 72px;
+      border-bottom: 1px solid var(--line);
+      padding: 0 4vw;
+    }
+    header b {
+      font-size: 19px;
+      font-weight: 600;
+      letter-spacing: -0.05em;
+    }
+    header i {
+      height: 22px;
+      width: 22px;
+      background: repeating-radial-gradient(circle at 62% 50%, #242623 0 1px, transparent 1px 3px);
+      border-radius: 50%;
+      position: relative;
+    }
+    header i:before {
+      position: absolute;
+      content: "";
+      background: var(--rust);
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      top: 1px;
+      left: 89%;
+    }
+    header small {
+      margin-left: auto;
+    }
+    small,
+    .meta,
+    .legend,
+    .step,
+    .tab span,
+    .file {
+      font: 11px/1.4 var(--mono);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+    main {
+      width: min(1340px, 92%);
+      margin: 4vh auto;
+    }
+    nav {
+      justify-content: space-between;
+      flex-wrap: wrap;
+    }
+    .tabs {
+      gap: 0;
+      background: #eae9e0;
+      border-radius: 30px;
+      padding: 4px;
+    }
+    .tab {
+      border-radius: 24px;
+      padding: 10px 20px;
+      white-space: nowrap;
+      font-weight: 500;
+      font-size: 14px;
+    }
+    .tab span {
+      margin-right: 8px;
+      opacity: 0.7;
+    }
+    .tab[aria-pressed="true"],
+    #play {
+      background: var(--ink);
+      color: white;
+    }
+    .meta,
+    .legend,
+    small {
+      color: #64655f;
+    }
+    h1 {
+      font:
+        normal clamp(34px, 4.5vw, 78px)/1.08 Georgia,
+        serif;
+      letter-spacing: -0.055em;
+      margin: 3vh 0 10px;
+    }
+    .description {
+      color: #575a52;
+      margin: 0 0 3vh;
+      max-width: 72ch;
+      font-size: 17px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(260px, 26%);
+      border-block: 1px solid var(--line);
+      min-height: 370px;
+    }
+    section {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      background: radial-gradient(#b0b0a565 0.75px, transparent 0.9px) center/17px 17px;
+    }
+    aside {
+      background: #fffefa;
+      border-left: 1px solid var(--line);
+      padding: 26px;
+      display: flex;
+      flex-direction: column;
+    }
+    aside blockquote {
+      margin: 14px 0 24px;
+      font:
+        22px/1.35 Georgia,
+        serif;
+      letter-spacing: -0.02em;
+    }
+    .file {
+      border-top: 1px solid var(--line);
+      padding-top: 18px;
+      color: #a33417;
+      overflow-wrap: anywhere;
+    }
+    pre {
+      white-space: pre-wrap;
+      font: 14px/1.65 var(--mono);
+      overflow-wrap: anywhere;
+    }
+    .legend {
+      padding: 15px 5px;
+      justify-content: space-between;
+      letter-spacing: 0;
+    }
+    #viz {
+      margin: auto 0;
+      display: flex;
+      justify-content: center;
+    }
+    svg {
+      width: 100%;
+      display: block;
+      max-height: 49vh;
+      overflow: visible;
+    }
+    svg g[role="button"] {
+      cursor: pointer;
+      outline: none;
+    }
+    svg g[role="button"]:is(:hover, :focus-visible) .face {
+      stroke: var(--rust);
+      stroke-width: 2.4;
+    }
+    svg text {
+      pointer-events: none;
+    }
+    footer {
+      padding: 20px 0;
+      gap: 20px;
+    }
+    #play {
+      border-radius: 22px;
+      padding: 10px 22px;
+      min-width: 116px;
+    }
+    #range {
+      flex: 1;
+      accent-color: var(--rust);
+      min-width: 0;
+      cursor: ew-resize;
+    }
+    .step {
+      font-size: 12px;
+    }
+    #caption {
+      font-size: 14px;
+      min-width: 160px;
+    }
+    #next,
+    #back {
+      font-size: 20px;
+      line-height: 1;
+      border: 1px solid var(--line);
+      border-radius: 50%;
+      width: 36px;
+      height: 36px;
+    }
+    button:disabled {
+      opacity: 0.4;
+      cursor: default;
+    }
+    @media (max-width: 780px) {
+      .grid {
+        display: block;
+      }
+      aside {
+        border-left: 0;
+        border-top: 1px solid var(--line);
+        padding: 18px;
+      }
+      header {
+        height: 52px;
+      }
+      .tab {
+        padding: 8px 10px;
+        font-size: 13px;
+      }
+      .tab span,
+      #caption,
+      .legend span:last-child {
+        display: none;
+      }
+      footer {
+        gap: 7px;
+      }
+      #play {
+        min-width: 72px;
+        padding: 8px;
+      }
+      main {
+        margin: 15px auto;
+      }
+      h1 {
+        margin-top: 16px;
+      }
+      .description {
+        font-size: 15px;
+      }
+      .legend {
+        font-size: 10px;
+      }
+      #range {
+        width: 28%;
+      }
+    }
+  </style>
+  <header><i></i><b>Homunculus</b><small>Interaction studies</small></header>
+  <main>
+    <nav>
+      <div class="tabs">
+        <button class="tab"><span>01</span>Sensory map</button><button class="tab"><span>02</span>Score</button
+        ><button class="tab"><span>03</span>Contact sheet</button>
+      </div>
+      <div class="meta">Sample run &nbsp; / &nbsp; Field Notes</div>
+    </nav>
+    <h1 id="title"></h1>
+    <p class="description" id="desc"></p>
+    <div class="grid">
+      <section>
+        <div id="viz"></div>
+        <div class="legend"><span id="key"></span><span>Choose a mark to inspect it</span></div>
+      </section>
+      <aside>
+        <small>The request</small>
+        <blockquote>Check launch.md for blockers and prepare a handoff for the first issue.</blockquote>
+        <div id="file" class="file"></div>
+        <pre id="body"></pre>
+      </aside>
+    </div>
+    <footer>
+      <button id="play"></button><button id="back" aria-label="Previous step">←</button
+      ><button id="next" aria-label="Next step">→</button
+      ><input id="range" type="range" min="1" max="6" value="6" aria-label="Recorded step" />
+      <div class="step" id="pos"></div>
+      <div id="caption"></div>
+    </footer>
+  </main>
+  <script>
+    const $ = (s) => document.querySelector(s);
+    const brief =
+      "Field Notes\nFirst issue · Saturday\n\n✓ Choose the cover\n○ Confirm portrait rights\n○ Check photo captions\n\nThe portrait needs approval before the issue can go out.";
+    const note =
+      "Launch handoff\n\nBlocked on portrait rights.\n\nNext up\nAsk the photographer for permission. Check captions before Friday.";
+    const run = [
+      ["launch.md", "Read", brief],
+      [
+        "interview.md",
+        "Read",
+        "Before the city wakes\n\nAt half past five, Latha opens the nursery gate. Two parakeets squabble on the rain tree.",
+      ],
+      ["permissions.csv", "Read", "Photo,Status\nGarden,Approved\nPortrait,Pending\nCover,Approved"],
+      ["launch.md", "Read", brief],
+      ["handoff.md", "Write", note],
+      ["handoff.md", "Read", note],
+    ];
+    const modes = [
+      [
+        "What did it touch?",
+        "Each file gets a share of the surface. Returning to a file enlarges its territory. The orange edge marks the current file.",
+        "Area = number of visits  ·  raised = written",
+      ],
+      [
+        "When did it return?",
+        "Each file gets a track. The red playhead moves through the run. You can see exactly when the agent returns to an earlier source.",
+        "○ read   /   ■ write   /   columns = actions",
+      ],
+      [
+        "What changed between steps?",
+        "Each action leaves a small proof of what the agent saw or produced. Repeated frames show what stayed the same.",
+        "One frame per action  ·  red pencil = selected",
+      ],
+    ];
+    let mode = 0,
+      at = 5,
+      timer = 0;
+    const ink = "#252824",
+      red = "#e64820",
+      paper = "#fffefa";
+    const num = (i) => String(i + 1).padStart(2, "0");
+    const text = (x, y, str, size = 16, fill = ink, family = "system-ui", extra = "") =>
+      '<text x="' +
+      x +
+      '" y="' +
+      y +
+      '" fill="' +
+      fill +
+      '" font-size="' +
+      size +
+      '" font-family="' +
+      family +
+      '" ' +
+      extra +
+      ">" +
+      str +
+      "</text>";
+    const line = (x, y, X, Y, stroke = "#acaea4", w = 1, extra = "") =>
+      '<path d="M' + x + "," + y + " L" + X + "," + Y + '" stroke="' + stroke + '" stroke-width="' + w + '" ' + extra + "/>";
+    const rect = (x, y, w, h, fill, stroke = "none") =>
+      '<rect class="face" x="' +
+      x +
+      '" y="' +
+      y +
+      '" width="' +
+      w +
+      '" height="' +
+      h +
+      '" fill="' +
+      fill +
+      '" stroke="' +
+      stroke +
+      '"/>';
+    const group = (i, html) =>
+      '<g role="button" tabindex="0" aria-label="Step ' +
+      (i + 1) +
+      " " +
+      run[i][1] +
+      " " +
+      run[i][0] +
+      '" data-id="' +
+      i +
+      '">' +
+      html +
+      "</g>";
+    const micro = (s, x, y, w, h, tone) =>
+      s
+        .split("\n")
+        .map((v, i) => (v ? rect(x, y + i * h, Math.min(w, (w * v.length) / 28), i === 0 ? 4 : 2, tone) : ""))
+        .join("");
+    function map() {
+      const visits = new Map();
+      run.slice(0, at + 1).forEach(([name], i) => {
+        if (!visits.has(name)) visits.set(name, []);
+        visits.get(name).push(i);
+      });
+      const tiles = [];
+      function split(list, x, y, w, h) {
+        if (list.length === 1) {
+          tiles.push({ v: list[0], x, y, w, h });
+          return;
+        }
+        const n = Math.ceil(list.length / 2),
+          a = list.slice(0, n),
+          b = list.slice(n),
+          size = (l) => l.reduce((s, v) => s + v.length, 0),
+          f = size(a) / size(list);
+        if (w >= h) {
+          split(a, x, y, w * f, h);
+          split(b, x + w * f, y, w * (1 - f), h);
+        } else {
+          split(a, x, y, w, h * f);
+          split(b, x, y + h * f, w, h * (1 - f));
+        }
+      }
+      split([...visits.values()], 0, 0, 475, 350);
+      let svg = '<g transform="matrix(.94 .38 -.94 .38 361 65)">';
+      svg += rect(0, 0, 475, 350, "#d6d5ca");
+      for (const { v, x, y, w, h } of tiles.sort((a, b) => a.x + a.y - b.x - b.y)) {
+        const i = v[v.length - 1],
+          current = i === at,
+          hit = current && v.length > 1 ? v[v.length - 2] : i;
+        const [name, verb, copy] = run[i],
+          z = v.some((j) => run[j][1] === "Write") ? 38 : 9;
+        const edge = current ? red : ink;
+        let shape = "";
+        for (let j = 0; j <= z; j += 2) shape += rect(x - j, y - j, w - 5, h - 5, current ? "#ed622e" : "#d3d3c8", edge);
+        const X = x - z,
+          Y = y - z;
+        shape += rect(X, Y, w - 5, h - 5, current ? "#ffe4ce" : paper, edge);
+        shape += text(X + 13, Y + 27, name, Math.min(19, (w - 20) / (name.length * 0.64)), ink, "monospace");
+        shape += text(
+          X + 13,
+          Y + 51,
+          v.length + (v.length === 1 ? " visit" : " visits"),
+          15,
+          current ? red : ink,
+          "monospace",
+        );
+        shape += micro(copy, X + 15, Y + 68, w - 38, Math.min(10, (h - 88) / 9), current ? red : "#97998e");
+        svg += group(hit, shape);
+      }
+      return svg + "</g>";
+    }
+    function score() {
+      const files = [...new Set(run.slice(0, at + 1).map((r) => r[0]))];
+      const cx = (i) => 222 + i * 113;
+      let svg = "";
+      files.forEach((name, k) => {
+        const y = 94 + k * 81;
+        svg += text(20, y + 5, name, 16, ink, "monospace");
+        for (let r = -2; r <= 2; r++) svg += line(182, y + r * 8, 844, y + r * 8, "#cfcec4");
+      });
+      for (let i = 0; i < 6; i++) {
+        const x = cx(i);
+        svg += text(x, 38, num(i), 13, i === at ? red : ink, "monospace", 'text-anchor="middle"');
+        svg += line(
+          x,
+          52,
+          x,
+          400,
+          i === at ? red : "#b0afa6",
+          i === at ? 1.6 : 0.8,
+          i === at ? "" : 'stroke-dasharray="2 6"',
+        );
+      }
+      run.slice(0, at + 1).forEach(([name, verb], i) => {
+        const x = cx(i),
+          y = 94 + files.indexOf(name) * 81,
+          tone = i === at ? red : ink;
+        const j = run
+          .slice(0, i)
+          .map((r) => r[0])
+          .lastIndexOf(name);
+        if (j >= 0)
+          svg +=
+            '<path d="M' +
+            cx(j) +
+            " " +
+            y +
+            " Q" +
+            (x + cx(j)) / 2 +
+            " " +
+            (y - 51) +
+            " " +
+            x +
+            " " +
+            y +
+            '" stroke="' +
+            tone +
+            '" stroke-width="1.7" fill="none"/>';
+        const mark =
+          verb === "Write"
+            ? rect(x - 13, y - 13, 26, 26, tone)
+            : '<circle class="face" cx="' +
+              x +
+              '" cy="' +
+              y +
+              '" r="13" fill="' +
+              paper +
+              '" stroke="' +
+              tone +
+              '" stroke-width="4"/>';
+        svg += group(i, mark + text(x, y + 37, verb, 13, tone, "monospace", 'text-anchor="middle"'));
+      });
+      return svg;
+    }
+    function sheet() {
+      let svg = "";
+      run.slice(0, at + 1).forEach(([name, verb, copy], i) => {
+        const x = 33 + (i % 3) * 278,
+          y = 16 + Math.floor(i / 3) * 205;
+        let frame = rect(x, y, 254, 180, paper, ink);
+        frame +=
+          rect(x, y, 254, 24, ink) + text(x + 10, y + 17, num(i) + "   " + verb.toUpperCase(), 12, paper, "monospace");
+        frame += text(x + 14, y + 52, name, 22, ink, "Georgia");
+        const paragraphs = copy
+          .split("\n")
+          .filter(Boolean)
+          .flatMap((s) => s.match(/.{1,32}(?:\s|$)/g) || [s]);
+        paragraphs.slice(0, 6).forEach((s, j) => (frame += text(x + 15, y + 72 + j * 18, s, 12, "#4b4e49", "monospace")));
+        if (i === at)
+          frame +=
+            '<path d="M' +
+            (x - 5) +
+            " " +
+            (y + 4) +
+            'l264 -9 -2 190 -265 4 6 -197 217 1" stroke="' +
+            red +
+            '" stroke-width="3" stroke-linejoin="round" fill="none"/>';
+        svg += group(i, frame);
+      });
+      return svg;
+    }
+    function draw() {
+      const [title, desc, key] = modes[mode];
+      $("#title").textContent = title;
+      $("#desc").textContent = desc;
+      $("#key").textContent = key;
+      document.querySelectorAll(".tab").forEach((b, i) => b.setAttribute("aria-pressed", String(i === mode)));
+      $("#viz").innerHTML =
+        '<svg viewBox="0 0 880 430" aria-label="' + title + '">' + [map, score, sheet][mode]() + "</svg>";
+      const [name, verb, body] = run[at];
+      $("#file").textContent = num(at) + "  /  " + verb + "  /  " + name;
+      $("#body").textContent = body;
+      $("#play").textContent = timer ? "Pause" : at === 5 ? "Replay" : "Play";
+      $("#pos").textContent = num(at) + " / 06";
+      $("#caption").textContent = verb + " " + name;
+      $("#range").value = at + 1;
+      $("#back").disabled = at === 0;
+      $("#next").disabled = at === 5;
+    }
+    function go(i) {
+      clearInterval(timer);
+      timer = 0;
+      at = i;
+      draw();
+    }
+    $("#play").onclick = () => {
+      if (timer) {
+        go(at);
+        return;
+      }
+      if (at === 5) at = 0;
+      timer = setInterval(() => {
+        if (at >= 4) go(5);
+        else {
+          at++;
+          draw();
+        }
+      }, 1600);
+      draw();
+    };
+    $("#range").oninput = (e) => go(+e.target.value - 1);
+    $("#back").onclick = () => go(at - 1);
+    $("#next").onclick = () => go(at + 1);
+    document.querySelectorAll(".tab").forEach(
+      (b, i) =>
+        (b.onclick = () => {
+          mode = i;
+          draw();
+        }),
+    );
+    function pick(e) {
+      const item = e.target.closest("[data-id]");
+      if (item) go(+item.dataset.id);
+    }
+    $("#viz").onclick = pick;
+    $("#viz").onkeydown = (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        pick(e);
+      }
+    };
+    draw();
+    if (location.hash === "#sensory-replay" && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      $("#play").click();
+    }
+  </script>
+</html>

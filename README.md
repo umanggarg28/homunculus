@@ -173,13 +173,46 @@ It does nothing until `identifiers.txt` exists, so it is safe in any clone.
 
 ## The web console
 
-One screen. The agent's presence sits at the top of the conversation and says what it is doing. Under each reply is a card of the steps it took. Beside it are what needs your approval and what the agent did today. These screenshots use a made-up demo workspace.
+Dark is the default. Use the sun or moon in the top bar to switch themes. The browser remembers your preference. The selected action and its source share a highlight. Approval requests use amber, and failures use coral.
 
-![A request waiting for approval: the presence turns amber and faces the approvals panel, which shows the exact arguments and a button you hold to allow it](docs/images/console-needs-approval.jpg)
+Open **Now** at `/` to see the logbook. The alias `/?view=logbook` opens the same screen. A text-only reply stays in one column. On desktop, recorded work opens to the left of the conversation. A line connects a matching passage or row to the reply while both are in view. Hover over another underlined passage or focus it with the keyboard to preview its source. Select it to keep that action in view. **Quote line** puts the text and its location into your draft.
 
-![The live view of a job: its terminal, grouped by step, with today's jobs beside it](docs/images/console-live-view.jpg)
+![The cost mentioned in the reply selects Chennai on the map and in the recorded table](docs/images/console-logbook.jpg)
 
-<img src="docs/images/console-phone.jpg" alt="The console on a phone: the presence, the conversation, and a tab bar" width="320">
+Try `/?view=logbook&sample=itinerary` to explore an editable example. Select a stop, then switch between **Map**, **Schedule**, **Chart** and **Table**. Edit activities and costs directly beside the map. **Source** shows the question and CSV. **Send to Homunculus** submits them together. If a reply matches a unique label and number in the submitted table, choose **View row** to inspect the match. The screenshot uses a sample file and a recorded reply fixture.
+
+The workspace offers views based on the data available in each run.
+
+- **Sources** connects search results to recorded attempts to open the same URL. A listed page may never have been opened.
+- **Project** shows which actions touched each path and when commands ran. Select a cell to inspect the recorded result. **Agents** groups actions with explicit worker identities.
+- Structured tables can come from a file, a tool result, a draft or the reply. Numeric fields support charts. Date and time fields support schedules in the original row order. Offline maps need latitude and longitude. Dotted lines show row order, without calculating roads or travel times.
+- For other tools, inspect the action, its arguments and its recorded output. A text-only answer can have no tool history.
+
+Select a chart bar or table row, then **Quote row** to include the values in a follow-up. **Compare** lets you review two actions together and add selections from both. A match shows where the same words or row label appear. Check the source before relying on the conclusion.
+
+Open **Runs** to revisit an earlier request. You can bookmark that URL while the run is in recent history. For a short, successful run, expand the action count under the reply to see the details. **Summary** links directly to failed actions when any exist. Otherwise it summarizes the recorded work. **Steps** shows the sequence. **Log** includes the arguments and results. A request for approval opens the review panel. Actions in the archive stay read-only.
+
+To find a specific run or file, open **Library** with Command-K or Control-K. Use the arrow keys to move through the matches and press Enter to open one. **History** shows the number of actions in each run. Select a stack to inspect its request and reply.
+
+For a separate guided example, open `/?view=focus&demo=1`. **Compare side by side** places the launch checklist next to its permissions record. **Play** advances the example. **Exit example** returns to live work.
+
+### Console
+
+Open **Console** at `/chat` for the conversation and action log. Choose a goal or type your own. Add a suggested instruction, then edit and send your draft. Use History to browse previous jobs or filter for work the agent started on its own. These screenshots use a sample workspace.
+
+![The conversation beside suggestions for exploring files, recalling goals and prioritizing work](docs/images/console-draft.jpg)
+
+As the agent works, select a file or a numbered step to inspect the recorded contents. Choose a checklist item or a chart bar to quote it in a follow-up. **Add to draft** includes the file path. Replaying a job leaves files untouched.
+
+The compact series preview accepts a two-column CSV with a header and 2 to 40 rows of labels and nonnegative numbers. Point to a bar to see the difference from the previous row. **Source** shows the underlying text.
+
+![Subscriber counts with week four selected and a drop of eight readers](docs/images/console-data.jpg)
+
+![A checklist created from garden.md, with the action log open beside the checklist](docs/images/console-live-view.jpg)
+
+![A deletion paused for approval with the exact path, a Details disclosure and a button to hold to allow it](docs/images/console-needs-approval.jpg)
+
+<img src="docs/images/console-phone.jpg" alt="A checklist above the conversation on a phone" width="320">
 
 The console is a React app in `web/`. Build it once, and the server serves it:
 

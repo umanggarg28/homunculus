@@ -321,3 +321,15 @@ def test_an_edit_keeps_each_old_line_above_its_replacement_and_never_loses_histo
         "[^1]: raw/conversations/2026-11-13.md\n"
         "[^2]: raw/book-notes/structure.md\n"
     )
+
+
+def test_a_guess_can_be_checked_beside_its_original_source(page: Page, url: str) -> None:
+    page.set_viewport_size({"width": 1440, "height": 900})
+    page.goto(f"{url}/memory/about")
+    guesses = page.get_by_role("region", name="Guesses to check")
+    guesses.get_by_role("link", name="book-notes/structure.md").click()
+    source = page.get_by_role("complementary", name="Source preview")
+    expect(source).to_contain_text("Twelve chapters. Chapter 7 is where the light goes out.")
+    expect(guesses.get_by_text("Chapter 7 is the midpoint.")).to_be_visible()
+    source.get_by_role("button", name="Close").click()
+    expect(page.get_by_role("complementary", name="Recent changes")).to_be_visible()
