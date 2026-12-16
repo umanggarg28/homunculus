@@ -14,19 +14,29 @@ const two = (n: number) => String(n).padStart(2, "0");
 export function termLines(step: ToolStep): [Kind, string][] {
   // The terminal shows the whole call; only the card clips it.
   const subject = stepSubject(step.arguments);
-  const lines: [Kind, string][] = [["c", step.name === "shell" && subject ? subject : [step.name, subject].filter(Boolean).join(" ")]];
+  const lines: [Kind, string][] = [
+    ["c", step.name === "shell" && subject ? subject : [step.name, subject].filter(Boolean).join(" ")],
+  ];
   if (step.outcome === "waiting") {
     lines.push(["w", step.answer === "hand off" ? "handed to you: only you can do this" : "held: needs your approval"]);
     return lines;
   }
-  const out = withoutLabel(step.result).split("\n").filter((l) => l.trim());
+  const out = withoutLabel(step.result)
+    .split("\n")
+    .filter((l) => l.trim());
   const kind: Kind = step.outcome === "failed" ? "e" : "o";
   out.slice(0, MAX_LINES).forEach((l) => lines.push([kind, l]));
   if (out.length > MAX_LINES) lines.push(["o", `… ${out.length - MAX_LINES} more lines in Activity`]);
   return lines;
 }
 
-const TOUCHED: Record<string, string> = { read: "read", write: "written", edit: "changed", delete: "deleted", rename: "renamed" };
+const TOUCHED: Record<string, string> = {
+  read: "read",
+  write: "written",
+  edit: "changed",
+  delete: "deleted",
+  rename: "renamed",
+};
 
 /** Which files a job touched and how, from its file steps. A path seen twice shows once,
  *  with what happened to it last. */
@@ -66,13 +76,14 @@ export function LiveView({ steps, running, step, onStep, onClose }: LiveViewProp
     const el = body.current;
     if (!el) return;
     const at = el.querySelector(".is-at");
-    if (at) at.scrollIntoView({ block: "start" });
-    else el.scrollTop = el.scrollHeight;
+    if (at) el.scrollTop += at.getBoundingClientRect().top - el.getBoundingClientRect().top - 12;
+    else el.scrollTop = running ? el.scrollHeight : 0;
   }, [step, steps.length, tab]);
 
   const later = (k: number) => (step !== null && k > step ? " is-later" : "");
   const atStep = (k: number) => (step !== null && k === step ? " is-at" : "");
-  const sub = step !== null ? `Step ${step + 1}: ${stepWords(steps[step]).title}` : running ? "This job, live" : "This job";
+  const sub =
+    step !== null ? `Step ${step + 1}: ${stepWords(steps[step]).title}` : running ? "In progress" : "Recorded actions";
   const files = filesTouched(steps);
 
   return (
@@ -80,7 +91,7 @@ export function LiveView({ steps, running, step, onStep, onClose }: LiveViewProp
       <div className="hud-head">
         <div className="hud-title">
           <h2 id="hud-h" tabIndex={-1} ref={heading}>
-            Live view
+            {running ? "Live view" : "Action log"}
           </h2>
           <span className="hud-sub">{sub}</span>
         </div>
@@ -128,7 +139,11 @@ export function LiveView({ steps, running, step, onStep, onClose }: LiveViewProp
         ) : files.length ? (
           <ul className="list rows">
             {files.map(([path, what, k], i) => (
-              <li key={path} className={`${later(k)}${atStep(k)} ln--${/approval/.test(what) ? "w" : "o"}`} style={{ ["--i" as string]: i }}>
+              <li
+                key={path}
+                className={`${later(k)}${atStep(k)} ln--${/approval/.test(what) ? "w" : "o"}`}
+                style={{ ["--i" as string]: i }}
+              >
                 <span className="name mono">{path}</span>
                 <span className="fig">{what}</span>
               </li>

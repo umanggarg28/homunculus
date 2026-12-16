@@ -1,3 +1,4 @@
+import { usePageSources, PageSources } from "./MemoryMap";
 import { useEffect, useState, type ReactNode } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -50,7 +51,7 @@ function Words({ text, from }: { text: string; from: string }) {
 // The page list
 
 export function PageList({ pages, current, drafts }: { pages: MemoryPageInfo[]; current: string; drafts: Set<string> }) {
-  const guesses = pages.reduce((n, p) => n + p.guesses, 0);
+  const links = usePageSources(pages, current);
   const row = (key: string, to: string, name: string, line: string, badge: number, label?: string) => (
     <li key={key} className={current === key ? "is-sel" : undefined}>
       <Link className="mem-link" to={to} aria-current={current === key ? "page" : undefined} data-key={key}>
@@ -61,6 +62,7 @@ export function PageList({ pages, current, drafts }: { pages: MemoryPageInfo[]; 
           </span>
         )}
         <span className="line">{label ?? line}</span>
+        <PageSources links={links} path={key} pages={pages} />
       </Link>
     </li>
   );
@@ -70,7 +72,7 @@ export function PageList({ pages, current, drafts }: { pages: MemoryPageInfo[]; 
         <h2>Memory</h2>
       </div>
       <ul className="list mem-nav">
-        {row("about", "/memory/about", "About you", "What I know, and where it came from.", guesses)}
+        {row("about", "/memory/about", "About you", "Profile and sources", 0)}
         {pages.map((p) =>
           row(p.path, pageHref(p.path), p.title, p.summary, p.guesses, drafts.has(p.path) ? "Unsaved changes" : undefined),
         )}
@@ -117,7 +119,18 @@ export function Claims({
         </h3>,
       );
     } else {
-      list.push(<ClaimLine key={item.line} claim={item} page={page} path={path} numbers={numbers} chosen={chosen} onCite={onCite} actions={actions} />);
+      list.push(
+        <ClaimLine
+          key={item.line}
+          claim={item}
+          page={page}
+          path={path}
+          numbers={numbers}
+          chosen={chosen}
+          onCite={onCite}
+          actions={actions}
+        />,
+      );
     }
     groups.set(item.group, list);
   }
@@ -181,10 +194,20 @@ function ClaimLine({
       {claim.kind === "guess" && actions?.confirm && (
         <span className="guess-acts">
           <span className="guess-tag">Guess</span>
-          <button type="button" className="linkbtn" aria-label={`Confirm “${claim.text}”`} onClick={() => actions.confirm?.(claim)}>
+          <button
+            type="button"
+            className="linkbtn"
+            aria-label={`Confirm “${claim.text}”`}
+            onClick={() => actions.confirm?.(claim)}
+          >
             Confirm
           </button>
-          <button type="button" className="linkbtn" aria-label={`Remove “${claim.text}”`} onClick={() => actions.remove?.(claim)}>
+          <button
+            type="button"
+            className="linkbtn"
+            aria-label={`Remove “${claim.text}”`}
+            onClick={() => actions.remove?.(claim)}
+          >
             Remove
           </button>
         </span>
@@ -297,7 +320,13 @@ export function Editor({
           <div className="sec-head">
             <h2>The newer version</h2>
           </div>
-          <Claims page={parsePage(newer.text)} path={newer.path} numbers={numberSources(parsePage(newer.text))} showOld={false} chosen={null} />
+          <Claims
+            page={parsePage(newer.text)}
+            path={newer.path}
+            numbers={numberSources(parsePage(newer.text))}
+            showOld={false}
+            chosen={null}
+          />
         </section>
       )}
     </div>
@@ -321,7 +350,12 @@ export function SourceList({
       {numbers.map((source, i) => (
         <li key={source} className={chosen === source ? "is-sel" : undefined}>
           <span className="snum">{i + 1}</span>
-          <button type="button" className="linkbtn name rowbtn" aria-pressed={chosen === source} onClick={() => onChoose(source)}>
+          <button
+            type="button"
+            className="linkbtn name rowbtn"
+            aria-pressed={chosen === source}
+            onClick={() => onChoose(source)}
+          >
             {source}
           </button>
           <Link className="line" to={sourceHref(source)}>
@@ -344,7 +378,8 @@ const WHO: Record<string, string> = {
 /** "21:58", "Yesterday 21:58" or "18 Nov 21:58", from the log's "YYYY-MM-DD HH:MM". */
 export function when(stamp: string, now = new Date()): string {
   const [day, time] = stamp.split(" ");
-  const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const iso = (d: Date) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   if (day === iso(now)) return time;
   const yesterday = new Date(now);
   yesterday.setDate(now.getDate() - 1);
@@ -353,7 +388,15 @@ export function when(stamp: string, now = new Date()): string {
   return `${date.getDate()} ${date.toLocaleString("en-GB", { month: "short" })} ${time}`;
 }
 
-export function ChangeLog({ entries, pages, limit }: { entries: MemoryLogEntry[]; pages: MemoryPageInfo[]; limit?: number }) {
+export function ChangeLog({
+  entries,
+  pages,
+  limit,
+}: {
+  entries: MemoryLogEntry[];
+  pages: MemoryPageInfo[];
+  limit?: number;
+}) {
   const [all, setAll] = useState(false);
   const shown = all || limit === undefined ? entries : entries.slice(0, limit);
   if (!entries.length) return <p className="pg-foot">No changes yet.</p>;
@@ -365,7 +408,9 @@ export function ChangeLog({ entries, pages, limit }: { entries: MemoryLogEntry[]
           const page = title(entry.path);
           return (
             <li key={`${entry.time}-${i}`}>
-              <span className="when">{when(entry.time)}</span>
+              <span className="when" data-group={i === 0 || shown[i - 1].time !== entry.time}>
+                {when(entry.time)}
+              </span>
               <span className="name">
                 {WHO[entry.action] ?? entry.action}{" "}
                 {page ? (
@@ -373,8 +418,8 @@ export function ChangeLog({ entries, pages, limit }: { entries: MemoryLogEntry[]
                 ) : entry.path === "profile.md" ? (
                   <Link to="/memory/about">your profile</Link>
                 ) : entry.path.startsWith("raw/") && !entry.path.includes(" -> ") ? (
-                  <Link className="mono" to={sourceHref(entry.path)}>
-                    {entry.path}
+                  <Link className="mono" title={entry.path} aria-label={entry.path} to={sourceHref(entry.path)}>
+                    {limit ? entry.path.split("/").at(-1) : entry.path}
                   </Link>
                 ) : (
                   <span className="mono">{entry.path}</span>
@@ -395,7 +440,17 @@ export function ChangeLog({ entries, pages, limit }: { entries: MemoryLogEntry[]
   );
 }
 
-export function Section({ title, note, attn, children }: { title: string; note?: ReactNode; attn?: boolean; children: ReactNode }) {
+export function Section({
+  title,
+  note,
+  attn,
+  children,
+}: {
+  title: string;
+  note?: ReactNode;
+  attn?: boolean;
+  children: ReactNode;
+}) {
   const id = `sec-${title.toLowerCase().replace(/\W+/g, "-")}`;
   return (
     <section className={`sec${attn ? " sec--attn" : ""}`} aria-labelledby={id}>
@@ -407,4 +462,3 @@ export function Section({ title, note, attn, children }: { title: string; note?:
     </section>
   );
 }
-

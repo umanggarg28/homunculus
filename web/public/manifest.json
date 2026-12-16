@@ -2,10 +2,10 @@
   "name": "Homunculus",
   "short_name": "Homunculus",
   "description": "An always-on personal agent that works toward your goals in its own sandbox.",
-  "start_url": "/chat",
+  "start_url": "/",
   "display": "standalone",
-  "background_color": "#04090c",
-  "theme_color": "#0b1013",
+  "background_color": "#101010",
+  "theme_color": "#101010",
   "orientation": "portrait",
   "icons": [
     {

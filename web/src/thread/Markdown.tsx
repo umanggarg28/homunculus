@@ -1,3 +1,4 @@
+import { createContext, useContext, Children, type ReactNode } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkBreaks from "remark-breaks";
@@ -13,7 +14,17 @@ function parseLang(className?: string): string | null {
   return m ? m[1] : null;
 }
 
+const Inline = createContext<((text: string) => ReactNode) | undefined>(undefined);
 const components: Components = {
+  // Keep paragraph nodes mounted as hover and focus update the source inspector.
+  p: function Paragraph({ children }) {
+    const renderText = useContext(Inline);
+    return (
+      <p>
+        {renderText ? Children.map(children, (child) => (typeof child === "string" ? renderText(child) : child)) : children}
+      </p>
+    );
+  },
   // Wrap <pre> to name its language in a corner.
   pre({ children, ...props }) {
     // Pull language out of nested <code> className if possible.
@@ -24,9 +35,7 @@ const components: Components = {
     }
     return (
       <div className="md-pre-wrap">
-        {lang && (
-          <div className="md-lang">{lang}</div>
-        )}
+        {lang && <div className="md-lang">{lang}</div>}
         <pre className="md-pre" {...props}>
           {children}
         </pre>
@@ -64,16 +73,18 @@ const components: Components = {
  * Styling lives in design/markdown.css.
  * rehype-highlight adds .hljs classes for syntax coloring.
  */
-export function MarkdownMessage({ text }: { text: string }) {
+export function MarkdownMessage({ text, renderText }: { text: string; renderText?: (text: string) => ReactNode }) {
   return (
     <div className="md">
-      <ReactMarkdown
-        remarkPlugins={[remarkGfm, remarkBreaks, remarkMath]}
-        rehypePlugins={[rehypeHighlight, rehypeKatex]}
-        components={components}
-      >
-        {text}
-      </ReactMarkdown>
+      <Inline.Provider value={renderText}>
+        <ReactMarkdown
+          remarkPlugins={[remarkGfm, remarkBreaks, remarkMath]}
+          rehypePlugins={[rehypeHighlight, rehypeKatex]}
+          components={components}
+        >
+          {text}
+        </ReactMarkdown>
+      </Inline.Provider>
     </div>
   );
 }

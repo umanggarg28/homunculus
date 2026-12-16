@@ -988,13 +988,13 @@ In plain English: "One message that uses one tool is written as one trace of fou
 
 ## 7. The web console
 
-Code: `web/src/`, mainly `hooks/useChatStream.ts`, `lib/sse.ts`, `lib/turnEvents.ts`, `state/agentState.ts`, `shell/`, `thread/` and `presence/`. Test: `tests/browser/test_console.py`.
+Code: `web/src/`, mainly `hooks/useChatStream.ts`, `lib/sse.ts`, `lib/turnEvents.ts`, `state/agentState.ts`, `shell/`, `thread/` `studio/` and `presence/`. Test: `tests/browser/test_console.py`.
 
 ### The problem
 
 Chapters 1 to 6 end at the server, which sends a stream of text events. A person needs a screen: somewhere to type, the reply appearing as it is written, the tool steps shown as they happen, and a sense of what the agent is doing. The console is that screen. It is a single-page web app the server hands out, so the whole agent is one program you open in a browser.
 
-It is one screen at `/`. A top bar holds a status pill. The middle column has the agent's presence (a sphere of points drawn with WebGL), one spoken line under it, and the conversation. The right column holds what needs approval and what the agent did. On a phone the two columns share the screen through a tab bar. The earlier addresses `/chat`, `/approvals` and `/activity` lead to `/`.
+Now at `/` shows a logbook of requests, replies and the evidence available for each answer. Console at `/chat` places the conversation beside a workspace. History at `/?view=history` shows runs in time order. Each layer represents one recorded action. An empty outline means no tool ran. For more than ten runs or a run with over seven actions, the timeline switches to ticks with an exact count above each run. Memory under `/memory` indicates which pages share a source within a group. On desktop you can inspect the source beside an inferred claim before deciding whether to accept it.
 
 ### The idea
 
@@ -1004,11 +1004,11 @@ It is one screen at `/`. A top bar holds a status pill. The middle column has th
 
 **Watching a turn, not owning it.** The turn runs on the server (chapter 3), so the console only watches it. The first event names the turn, and the console keeps its id. **Stop**, which takes the send button's place while a turn runs, sends `POST /api/turns/{id}/stop`, and the stream then ends with `stopped`. Leaving the page closes only the watching. If the connection drops while the page is open, or ends before the turn's last event, the console waits a second and reconnects to `GET /api/turns/{id}/events` with the last event id it saw in `Last-Event-ID`, so nothing is missed or shown twice. It tries five times, as a browser's own `EventSource` keeps retrying, then says the connection was lost. When the chat screen opens, it loads the history, then asks `GET /api/turns/current`. If a turn is still running, such as one started before a reload, it rejoins it from the first event, so you see your message and the reply catching up, then arriving live. Then it asks again, so a message that was waiting behind that turn is followed too.
 
-**One source of truth for what is happening.** Every event the console receives is also recorded in `lib/turnEvents.ts`, a tiny in-page store. `state/agentState.ts` reads that store, and the list of requests waiting for approval, and works out one word for the moment: `ready`, `thinking`, `working`, `waiting`, `done`, `stuck` or `stopped`. The status pill, the spoken line and the presence all read that one word, so they can never disagree. The rule is that the word comes only from what an event or a request says. The console never guesses the agent's state, and it never claims a step total, because the agent does not plan its steps ahead.
+**One source of truth for what is happening.** Every event the console receives is also recorded in `lib/turnEvents.ts`, a tiny in-page store. `state/agentState.ts` reads that store, and the list of requests waiting for approval, and works out one word for the moment: `ready`, `thinking`, `working`, `waiting`, `done`, `stuck` or `stopped`. The status pill, the spoken line and the header mark all read that one word, so they can never disagree. The rule is that the word comes only from what an event or a request says. The console never guesses the agent's state, and it never claims a step total, because the agent does not plan its steps ahead.
 
 **The mark reads the same word.** The small mark next to the name (`shell/Mark.tsx`) is the presence in miniature: the same sphere of points, and one point going round it with a short trail. It takes the same one word as the pill: a slow lap when `ready`, a quicker one while `thinking` or `working`, parked and pulsing when `waiting`, and still when `stuck`. Its points come from `shell/markGeometry.ts`, which `scripts/make_icons.py` writes from the same drawing as the app icons in `web/public`, so the mark and the icons never drift apart.
 
-**An opening, once.** On a session's first load the presence and its first words start alone at the centre of the screen, then dock while the panels unfold. A small script in `index.html` decides before the first paint, by setting `data-intro` on the page to `0` (play) or `done` (skip). A reload skips it, because a reload is when you want to see the work. People who ask their system for less motion never see it.
+**An opening, once.** On a session's first load the workspace fades in while the composer stays available. A small script in `index.html` decides before the first paint, by setting `data-intro` on the page to `0` (play) or `done` (skip). A reload skips it, because a reload is when you want to see the work. People who ask their system for less motion never see it.
 
 ### A picture
 
@@ -1044,7 +1044,7 @@ messages[-2] = { id: "…", role: "user", content: "Save my priorities", ts: "20
 messages[-1] = { id: "…", role: "assistant", content: "", inFlight: true, ts: "…" }
 ```
 
-The empty reply is a placeholder that text will be added to. `recordTurnEvent({ event: "user_message" })` puts the first event in the store. `deriveAgentState` finds that the last `user_message` has no end after it and no tool step, so it answers `thinking`: the pill says `Thinking` and the presence turns faster.
+The empty reply is a placeholder that text will be added to. `recordTurnEvent({ event: "user_message" })` puts the first event in the store. `deriveAgentState` finds that the last `user_message` has no end after it and no tool step, so it answers `thinking`: the pill says `Thinking` and the mark turns faster.
 
 **The first event** is `turn`, `{"id": "1f68…", "message": "Save my priorities"}`. `follow` keeps the id in `turnRef`, for Stop and for reconnecting. A Stop pressed before this event arrived is remembered and sent now.
 
@@ -1073,15 +1073,29 @@ The card's row is put into words by `stepWords` in `thread/steps.ts`, from the s
 stepWords({ name: "write", arguments: '{"path": "priorities.md", …}', outcome: "ok", … }) -> { title: "Wrote priorities.md", cmd: "write priorities.md", why: null }
 ```
 
-The presence ripples once on the side facing the thread, and two beats later a dotted trace runs from it, down the thread's left lane, to the new row (`presence/overlay.ts`). The row shows muted until the trace lands, then comes to full strength. The server sent `"outcome": "ok"`, so the trace is lime. Had it sent `"failed"`, the trace and the row's mark would be red, and the row would say why, from the result's first line. The console never works out the outcome for itself; it shows what the server decided, so the row, the trace and the pill always agree. Pressing the row opens the live view: the job's terminal and files, built from the same steps.
+The server sent `"outcome": "ok"`, so the workspace shows a completed step. Press the row to open the terminal and files for the same step. The step number selects a point in the job's history. `studio/resources.ts` reads the calls up to that point in order. Reading a file after writing it gives one file with two visits. A successful rename changes its name, while a refused rename leaves it alone. `studio/RunMap.tsx` shows the request, snapshots of the resources and the reply. Selecting a snapshot takes you to the latest visit so far. A folder counts how many of its listed names appear among those resources. `studio/WorkSurface.tsx` displays file contents from the recorded read result or the content passed to a successful write. A Markdown checklist shows how many tasks were marked complete at that step. A small two-column CSV with nonnegative values can become a bar chart. The browser calculates each change from consecutive rows. Select a bar or task to quote its contents in a draft. This leaves both the workspace and the history untouched. The draft lives in `App`, so picking an instruction in `studio/Prompts.tsx` updates the text in `thread/Composer.tsx` without sending a request.
+
+Open **Now** at `/`. Ask the agent to read a file and quote a sentence that occupies a whole line. If the reply includes the line verbatim and it is at least 24 characters long, `matchReply` can associate the passage with the recorded read. On desktop the line between the reply and the reader follows the selected match. Use the file thumbnails to switch to a different source. The line disappears if the new file has no match. Select the underlined passage to return to its source. Choose **Quote line** and inspect the draft. You can edit it or remove the reference before sending. The browser test `test_logbook_links_source_text_and_keeps_the_recorded_version` changes the underlying file after the reply and checks that the reference still quotes the earlier version.
+
+In a two-column CSV, a phrase like “Week 04” can select a row if the reply names just one matching row. A hover previews the numbers. Click a bar to keep the row selected, then choose **Quote row**. A matching label does not establish whether the arithmetic in the reply was correct. If no tool ran, the interface says so. Files listed below that answer come from earlier runs. If the answer is at least 48 characters long and exactly matches an earlier reply to a different request, Now, History and Console link the two runs. The link still works when search has filtered the original run out of History. For a workspace question, **Draft workspace check** asks the agent to list the workspace and read relevant files. The draft includes no paths borrowed from previous requests. Only sending it starts work.
+
+Try `/?view=logbook&sample=itinerary`. The map plots latitude and longitude from an editable table. Change the cost of the flight to 2450. The total becomes 8,350 INR. Switch to **Chart** and select a different city. **Table** now highlights that row. Choose **Source** to see the exact question and CSV that would be sent. In a recorded file the same selection controls which row is quoted. A matching value in an answer is a way to locate the source. It cannot verify that the answer is accurate. See `visuals/model.ts` and the browser tests beginning with `test_visualizations_`.
+
+A reply can refer to a table the user supplied. Look at `test_visualizations_link_a_reply_back_to_the_submitted_table`. The test submits the edited table and a question about Chennai. Its scripted reply contains both the city and its cost. The browser can identify one matching row and connect it to the reply. It can still show that row after a reload. There was no tool call to record.
+
+Open **Library** with Command-K or Control-K. Type a filename and press Enter to inspect the first match, or move through the results with the arrow keys. Open **Runs** to return to a recorded request. Expand the action count under a short reply to see individual steps. Try **Summary** on a longer job. A failed read is shown with a dashed outline. Compare it with a successful write containing an unfinished checklist. The agent finished writing that file even though the tasks inside it are still open. An approval request also stays in the record after the operator has decided. Only the current approval list tells you whether a decision is outstanding.
+
+Open the **Focus** walkthrough at `/?view=focus&demo=1`. At step four, select **Compare side by side**. The permissions record on the left comes from the third step. The launch checklist on the right comes from the fourth. Close the comparison and press **Play** to see a write followed by a read of the same file. The example author chose which sentences to highlight. In a live run the browser knows which file the agent read, but the read result cannot tell it which sentence caught the agent’s attention.
+
+The replay controls move that step number without asking the agent to do the work again. Play example uses a separate local list of steps. The browser tests check that neither path creates a job.
 
 **The next piece** completes `id: 3\nevent: delta\ndata: {"text": "Saved "}`. Now `buffer` is `id: 3\nevent: del` plus the new text, which makes a whole event. `update` replaces the placeholder with a copy whose `content` is `"" + "Saved "`, so React redraws that one message. Each further `delta` appends again, and you watch the words arrive.
 
-**`done` arrives.** `recordTurnEvent({ event: "assistant_reply" })` ends the turn, so the state is `done`: the presence flares green and the line says `Done.` with the true count of today's jobs from the activity log. Six seconds later it is `ready` again, and the line goes back to a greeting for the time of day. `finished` becomes `true`, the reading loop stops, and in `finally` the reply's `inFlight` is set to `false` and `sending` to `false`, so the input is ready again.
+**`done` arrives.** `recordTurnEvent({ event: "assistant_reply" })` ends the turn, so the state is `done`: the line says `Done.` with the true count of today's jobs from the activity log. Six seconds later it is `ready` again, and the line goes back to a greeting for the time of day. `finished` becomes `true`, the reading loop stops, and in `finally` the reply's `inFlight` is set to `false` and `sending` to `false`, so the input is ready again.
 
 **After a reload**, the hook asks `GET /api/history` and gets a list of 2 entries, your message and the reply, without times. Then it asks `GET /api/turns/current`, which answers 204 No Content because nothing is running. Had you reloaded mid-reply, it would have named the turn, and the hook would have rejoined it from event 1. Its first event, `turn`, is recorded as a `user_message`, because the store was empty after the reload and the pill must still say the agent is busy. The thread shows no time on them, because inventing one would claim the messages were written now.
 
-**Where each value lives.** `messages` and `toolCalls` belong to `useChatStream` and are drawn by `Thread`, which hands the steps to the card and the live view. The store in `turnEvents` is read by `AgentStateProvider` (which makes the one word) and the presence (for its ripples), and never by the thread. `buffer` and `lastId` exist only inside one call to `follow`.
+**Where each value lives.** `messages` and `toolCalls` belong to `useChatStream` and are drawn by `Thread`, which hands the steps to the card and the live view. The store in `turnEvents` is read by `AgentStateProvider` (which makes the one word) and Activity. The workspace uses the same tool calls as the thread. For an earlier job it reads the steps from Activity. `buffer` and `lastId` exist only inside one call to `follow`.
 
 ### The test
 
@@ -1090,16 +1104,20 @@ def test_sending_a_message_shows_the_tool_step_and_the_reply(
     page: Page, console_url: str, workspace: Path
 ) -> None:
     page.goto(f"{console_url}/chat")
-    expect(page).to_have_url(f"{console_url}/")
+    expect(page).to_have_url(f"{console_url}/chat")
     expect(status(page)).to_have_text("Ready")
 
     page.locator("textarea").fill("Save my priorities")
     page.locator("textarea").press("Enter")
 
     expect(thread(page).get_by_text("Saved priorities.md.")).to_be_visible()
-    step = thread(page).get_by_role("button", name=re.compile(r"^Step 1, Wrote priorities\.md"))
+    step = thread(page).get_by_role("button", name=re.compile(r"Wrote priorities\.md.*Action log"))
     expect(step).to_be_visible()
     expect(step).not_to_have_class(re.compile(r"is-bad"))
+    expect(thread(page).locator(".work")).to_have_count(0)
+    step.click()
+    expect(page.get_by_role("dialog", name="Action log")).to_contain_text("priorities.md")
+    page.keyboard.press("Escape")
     assert (workspace / "priorities.md").read_text() == "1. Rest"
     expect(status(page)).to_have_text("Ready")
 
@@ -1109,7 +1127,7 @@ def test_sending_a_message_shows_the_tool_step_and_the_reply(
     expect(thread(page).get_by_text("Saved priorities.md.")).to_be_visible()
 ```
 
-In plain English: "In a real browser, the old chat address leads to the one screen, and the pill says Ready. Typing a message and pressing Enter shows the step, as a row that did not fail, and the reply in the conversation, really writes the file, and the pill is back to Ready. After a reload the conversation is still there." `thread(page)` is the middle column. The same words also appear in the activity column, so each check says where it looks.
+The test opens Console at `/chat`, submits a request, checks the reply and opens the action log. It verifies that the file exists and that the conversation survives a reload. `thread(page)` scopes the test to the conversation because the same words can also appear in Activity.
 
 It runs the real server and the built console, with only the model replaced by the scripted stand-in. Playwright drives a real Chromium browser. Because it needs the console built and a browser installed, it is marked `browser` and runs on its own: `uv run pytest -m browser`.
 
@@ -1117,7 +1135,7 @@ It runs the real server and the built console, with only the model replaced by t
 
 1. In `web/src/thread/WorkCard.tsx`, change `step.outcome === "failed" ? "is-bad"` to `false ? "is-bad"`.
 2. Run `npm run build` in `web/`, then send a message the gate refuses through the README quick start, for example one asking the agent to write `../outside.md`.
-3. The step's row now has no red mark, as though all were well, while its trace runs red and stops at a wall. One part of the screen has stopped reading what the server sent, and the screen now contradicts itself.
+3. The step's row now has no red mark, even though its outcome still says it failed. One part of the screen has stopped reading what the server sent, and the screen now contradicts itself.
 4. Undo the change and build again.
 
 ---
@@ -1648,7 +1666,7 @@ withHistory(BOOK, edited) -> {text: "...~~The draft stands at 38,200 words.~~[^1
 
 Two more rules keep the history honest. A line that is already struck stays where it is, even if you delete it in the editor, because earlier lines are read only. And a line you only move, such as swapping two guesses, is taken out in one place and added unchanged in another; [wiki.ts:247](web/src/memory/wiki.ts#L247) `if (moved(line)) continue;` sees that and does not strike it, because nothing about it changed. Change two lines next to each other and each old line sits right above its own replacement.
 
-That text is what [MemoryScreen.tsx:102](web/src/memory/MemoryScreen.tsx#L102) `const saved = await memoryApi.save(from.path, text, from.version);` sends. The spoken line says "Saved your edits to “The book”: 1 line changed.", and focus moves to "Undo your change to “The book”". Undo is another save, of the text from before, made from the version the save returned: [MemoryScreen.tsx:107](web/src/memory/MemoryScreen.tsx#L107) `await memoryApi.save(from.path, from.text, saved.version);`. If the agent changed the page in between, that version no longer matches, the server answers 409, and Undo says it left the page as it is rather than wiping out the agent's change.
+That text is what [MemoryScreen.tsx:118](web/src/memory/MemoryScreen.tsx#L118) `const saved = await memoryApi.save(from.path, text, from.version);` sends. The spoken line says "Saved your edits to “The book”: 1 line changed.", and focus moves to "Undo your change to “The book”". Undo is another save, of the text from before, made from the version the save returned: [MemoryScreen.tsx:123](web/src/memory/MemoryScreen.tsx#L123) `await memoryApi.save(from.path, from.text, saved.version);`. If the agent changed the page in between, that version no longer matches, the server answers 409, and Undo says it left the page as it is rather than wiping out the agent's change.
 
 Where the value lives: the struck line and your new line are in `memory/wiki/book.md`; the commit, by Operator, in git; the screen holds nothing but what it last read. The undo stack lives in the screen and is gone when you leave Memory.
 

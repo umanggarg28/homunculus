@@ -2,10 +2,17 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useNavigationType, useSearchParams } from "react-router-dom";
 import { useUndo } from "@/hooks/useUndo";
 import { useJobsToday } from "@/hooks/useJobsToday";
-import { StaleError, memoryApi, type MemoryAbout, type MemoryLogEntry, type MemoryPage, type MemoryPageInfo } from "@/lib/api";
-import { Presence } from "@/presence/Presence";
+import {
+  StaleError,
+  memoryApi,
+  type MemoryAbout,
+  type MemoryLogEntry,
+  type MemoryPage,
+  type MemoryPageInfo,
+} from "@/lib/api";
+
 import { SCREEN_STATE } from "@/shell/Shell";
-import { TabBar, TopBar, useLaterNote } from "@/shell/Nav";
+import { TabBar, TopBar } from "@/shell/Nav";
 import { voiceOf } from "@/shell/voice";
 import { useAgentState } from "@/state/agentState";
 import { ChangeLog, Claims, Editor, PageList, Section, SourceList, drafts, pageHref, sourceHref, when } from "./views";
@@ -42,26 +49,35 @@ export function MemoryScreen() {
   const at = where(location.pathname);
   const state = useAgentState();
   const today = useJobsToday();
-  const later = useLaterNote();
   const undo = useUndo();
 
   const [revision, setRevision] = useState(0);
   const refresh = useCallback(() => setRevision((r) => r + 1), []);
   const [pages, setPages] = useState<MemoryPageInfo[]>([]);
+  const [indexState, loadState] = useState<"loading" | "ready" | "failed">("loading");
   const [about, setAbout] = useState<MemoryAbout | null>(null);
   const [log, setLog] = useState<MemoryLogEntry[]>([]);
   const [message, setMessage] = useState<string | null>(null);
   const page = usePage(at.view === "page" ? at.path : null, revision);
   const [chosen, setChosen] = useState<string | null>(null);
-  useEffect(() => setChosen(null), [location.pathname]);
+  useEffect(() => setChosen(null), [location.pathname, revision]);
 
   useEffect(() => {
-    memoryApi.pages().then(setPages, () => setPages([]));
-    memoryApi.about().then(setAbout, () => setAbout(null));
-    memoryApi.log().then(setLog, () => setLog([]));
+    let live = true;
+    loadState("loading");
+    Promise.allSettled([memoryApi.pages(), memoryApi.about(), memoryApi.log()]).then(([index, info, changes]) => {
+      if (!live) return;
+      if (index.status === "fulfilled") setPages(index.value);
+      if (info.status === "fulfilled") setAbout(info.value);
+      if (changes.status === "fulfilled") setLog(changes.value);
+      loadState([index, info, changes].every((item) => item.status === "fulfilled") ? "ready" : "failed");
+    });
+    return () => {
+      live = false;
+    };
   }, [revision]);
 
-  // The status dot and the presence follow the agent here too.
+  // Keep the status in sync while reading memory.
   const screenState = SCREEN_STATE[state.kind];
   useEffect(() => {
     const root = document.documentElement;
@@ -120,9 +136,19 @@ export function MemoryScreen() {
 
   const guessActions = (page: MemoryPage, title: string) => ({
     confirm: (claim: Claim) =>
-      save(page, confirmGuess(page.text, claim.line), title, () => `Confirmed ${quoted(claim.text)} on ${quoted(title)}.`).catch(stale),
+      save(
+        page,
+        confirmGuess(page.text, claim.line),
+        title,
+        () => `Confirmed ${quoted(claim.text)} on ${quoted(title)}.`,
+      ).catch(stale),
     remove: (claim: Claim) =>
-      save(page, removeLine(page.text, claim.line), title, () => `Removed ${quoted(claim.text)} from ${quoted(title)}.`).catch(stale),
+      save(
+        page,
+        removeLine(page.text, claim.line),
+        title,
+        () => `Removed ${quoted(claim.text)} from ${quoted(title)}.`,
+      ).catch(stale),
   });
   const stale = (e: unknown) => {
     refresh();
@@ -185,10 +211,12 @@ export function MemoryScreen() {
       const pageGuesses = parsed.items.filter((i) => i.type === "claim" && i.kind === "guess").length;
       say = `${parsed.title || at.path}: ${plural(facts, "fact")}${current ? `, from ${plural(current, "source")}` : ""}.`;
       attn = pageGuesses > 0;
-      meta = pageGuesses ? `${plural(pageGuesses, "guess", "guesses")} to check.` : "Every line here is yours or names its source.";
+      meta = pageGuesses
+        ? `${plural(pageGuesses, "guess", "guesses")} to check.`
+        : "Every line here is yours or names its source.";
     }
   } else if (at.view === "source") {
-    main = <SourceView path={at.path} added={about?.sources.find((s) => s.path === at.path)?.added ?? null} />;
+    main = <SourceView key={at.path} path={at.path} added={about?.sources.find((s) => s.path === at.path)?.added ?? null} />;
   } else if (at.view === "changes") {
     main = (
       <div className="pg-scroll">
@@ -201,8 +229,34 @@ export function MemoryScreen() {
       </div>
     );
   } else {
-    main = <AboutView about={about} pages={pages} revision={revision} onSave={save} actions={guessActions} />;
-    side = (
+    main = (
+      <AboutView
+        selected={chosen}
+        inspect={setChosen}
+        about={about}
+        pages={pages}
+        revision={revision}
+        onSave={save}
+        actions={guessActions}
+      />
+    );
+    side = chosen ? (
+      <aside className="pg-side panel mem-side source-check" aria-label="Source preview">
+        <div className="panel-head">
+          <h2>Source preview</h2>
+          <button className="linkbtn" onClick={() => setChosen(null)}>
+            Close
+          </button>
+        </div>
+        <Link to={sourceHref(chosen)}>Open original ↗</Link>
+        <SourceView
+          key={chosen}
+          path={chosen}
+          preview
+          added={about?.sources.find((s) => s.path === chosen)?.added ?? null}
+        />
+      </aside>
+    ) : (
       <aside className="pg-side panel mem-side mem-side--about" aria-label="Recent changes">
         <div className="panel-head">
           <h2>Recent changes</h2>
@@ -212,20 +266,28 @@ export function MemoryScreen() {
     );
   }
   if (at.view !== "page") {
-    say = `I keep ${plural(pages.length, "page")} about you, from ${plural(sourceCount, "source")}.`;
+    say = `${plural(pages.length, "page")} · ${plural(sourceCount, "source")}`;
     attn = guesses > 0;
-    meta = guesses ? `${plural(guesses, "guess", "guesses")} to check.` : "Nothing waits for you to check.";
+    meta =
+      at.view === "about" ? null : guesses ? `${plural(guesses, "guess", "guesses")} to check.` : "No guesses to check.";
   }
 
+  if (at.view !== "page" && indexState !== "ready") {
+    say = indexState === "loading" ? "Loading memory…" : "Some memory records could not be loaded.";
+    meta = null;
+  }
   const pill = voiceOf(state, today, new Date()).pill;
   return (
     <>
-      <TopBar current="memory" pill={pill} onLater={later.show} />
+      <TopBar current="memory" pill={pill} />
       <div className="pg pg-mem" data-sub={sub} data-sheet={sheet ? "true" : undefined}>
-        <PageList pages={pages} current={at.view === "page" ? at.path : at.view === "about" ? "about" : ""} drafts={new Set(drafts.keys())} />
+        <PageList
+          pages={pages}
+          current={at.view === "page" ? at.path : at.view === "about" ? "about" : ""}
+          drafts={new Set(drafts.keys())}
+        />
         <main className="pg-main panel" aria-labelledby="mem-h">
-          <div className="stage">
-            <Presence />
+          <div className="stage" data-overview={at.view === "about"}>
             <div className="voice">
               <p className="say">{say || " "}</p>
               <p className={`say-meta${attn && !message && !undo.top ? " is-attn" : ""}`} aria-live="polite">
@@ -240,13 +302,13 @@ export function MemoryScreen() {
               </p>
             </div>
           </div>
+
           <div className="pg-body">{main}</div>
         </main>
         {side}
         {sheet && <div className="pg-scrim" onClick={closeSheet} aria-hidden="true" />}
-        <TabBar current="memory" onLater={later.show} />
+        <TabBar current="memory" />
       </div>
-      {later.view}
     </>
   );
 }
@@ -265,7 +327,7 @@ function usePage(path: string | null, revision: number): MemoryPage | null | und
       live = false;
     };
   }, [path, revision]);
-  return page;
+  return page && page.path !== path ? undefined : page;
 }
 
 type SaveFn = (from: MemoryPage, text: string, title: string, said: (saved: MemoryPage) => string) => Promise<MemoryPage>;
@@ -397,12 +459,16 @@ function PageView({
 }
 
 function AboutView({
+  selected,
+  inspect,
   about,
   pages,
   revision,
   onSave,
   actions,
 }: {
+  selected: string | null;
+  inspect: (path: string | null) => void;
   about: MemoryAbout | null;
   pages: MemoryPageInfo[];
   revision: number;
@@ -443,30 +509,58 @@ function AboutView({
       </div>
 
       <Section title="Guesses to check" attn={guesses.length > 0}>
-        <p className="sec-note">I inferred these. You never said them, so they stay out of your profile until you confirm them.</p>
+        <p className="sec-note">Only confirmed details go into your profile.</p>
         {guesses.length ? (
           <ul className="list guesses">
             {guesses.map(({ claim, page, title, sources }) => {
               const act = actions(page, title);
               return (
-                <li key={`${page.path}:${claim.line}`}>
+                <li key={`${page.path}:${claim.line}`} data-inspecting={!!selected && sources.includes(selected)}>
                   <span className="name">{claim.text}</span>
                   <span className="line">
-                    From {sources.map((s, i) => (
+                    {sources.length > 0 && "From "}
+                    {sources.map((s, i) => (
                       <span key={s}>
                         {i > 0 && ", "}
-                        <Link className="mono" to={sourceHref(s)}>
+                        <Link
+                          className="mono"
+                          to={sourceHref(s)}
+                          aria-current={selected === s ? "true" : undefined}
+                          onClick={(e) => {
+                            if (
+                              !e.metaKey &&
+                              !e.ctrlKey &&
+                              !e.shiftKey &&
+                              !e.altKey &&
+                              matchMedia("(min-width:1200px)").matches
+                            ) {
+                              e.preventDefault();
+                              inspect(selected === s ? null : s);
+                            }
+                          }}
+                        >
                           {s.replace(/^raw\//, "")}
                         </Link>
                       </span>
                     ))}
-                    , on <Link to={pageHref(page.path)}>{title}</Link>
+                    {sources.length ? ", on " : "On "}
+                    <Link to={pageHref(page.path)}>{title}</Link>
                   </span>
                   <span className="g-acts">
-                    <button type="button" className="btn btn--ink btn--quiet" aria-label={`Confirm “${claim.text}”`} onClick={() => act.confirm(claim)}>
+                    <button
+                      type="button"
+                      className="btn btn--ink btn--quiet"
+                      aria-label={`Confirm “${claim.text}”`}
+                      onClick={() => act.confirm(claim)}
+                    >
                       Confirm
                     </button>
-                    <button type="button" className="btn btn--quiet" aria-label={`Remove “${claim.text}”`} onClick={() => act.remove(claim)}>
+                    <button
+                      type="button"
+                      className="btn btn--quiet"
+                      aria-label={`Remove “${claim.text}”`}
+                      onClick={() => act.remove(claim)}
+                    >
                       Remove
                     </button>
                   </span>
@@ -481,36 +575,48 @@ function AboutView({
 
       <Section
         title="Your profile"
-        note={profile ? `Always in my prompt. ${profile.text.length.toLocaleString("en-GB")} of ${profile.cap.toLocaleString("en-GB")} characters.` : undefined}
+        note={
+          profile
+            ? `Always in my prompt. ${profile.text.length.toLocaleString("en-GB")} of ${profile.cap.toLocaleString("en-GB")} characters.`
+            : undefined
+        }
       >
-        {profile && parsedProfile && (editing ? (
-          <Editor
-            label="Your profile"
-            page={profile}
-            cap={profile.cap}
-            onSave={async (text, from) => {
-              const saved = withHistory(from.text, text);
-              if (saved.text !== from.text) {
-                await onSave(from, saved.text, "your profile", () => `Saved your profile: ${describeSave(saved)}.`);
-              }
-              setEditing(false);
-            }}
-            onClose={() => setEditing(false)}
-          />
-        ) : (
-          <>
-            {parsedProfile.items.length ? (
-              <Claims page={parsedProfile} path="profile.md" numbers={numberSources(parsedProfile)} showOld={false} chosen={null} />
-            ) : (
-              <p className="sec-note">Empty so far.</p>
-            )}
-            <div className="row-acts">
-              <button type="button" className="btn btn--quiet" onClick={() => setEditing(true)}>
-                Edit
-              </button>
-            </div>
-          </>
-        ))}
+        {profile &&
+          parsedProfile &&
+          (editing ? (
+            <Editor
+              label="Your profile"
+              page={profile}
+              cap={profile.cap}
+              onSave={async (text, from) => {
+                const saved = withHistory(from.text, text);
+                if (saved.text !== from.text) {
+                  await onSave(from, saved.text, "your profile", () => `Saved your profile: ${describeSave(saved)}.`);
+                }
+                setEditing(false);
+              }}
+              onClose={() => setEditing(false)}
+            />
+          ) : (
+            <>
+              {parsedProfile.items.length ? (
+                <Claims
+                  page={parsedProfile}
+                  path="profile.md"
+                  numbers={numberSources(parsedProfile)}
+                  showOld={false}
+                  chosen={null}
+                />
+              ) : (
+                <p className="sec-note">Empty so far.</p>
+              )}
+              <div className="row-acts">
+                <button type="button" className="btn btn--quiet" onClick={() => setEditing(true)}>
+                  Edit
+                </button>
+              </div>
+            </>
+          ))}
       </Section>
 
       <Section title="What I read" note={about ? plural(about.sources.length, "source") : undefined}>
@@ -521,7 +627,9 @@ function AboutView({
                 <Link className="name mono" to={sourceHref(source.path)} data-key={source.path}>
                   {source.path}
                 </Link>
-                <span className="line">{source.added ? `Added ${when(source.added.slice(0, 16).replace("T", " "))}` : "Not recorded yet"}</span>
+                <span className="line">
+                  {source.added ? `Added ${when(source.added.slice(0, 16).replace("T", " "))}` : "Not recorded yet"}
+                </span>
               </li>
             ))}
           </ul>
@@ -547,7 +655,7 @@ function AboutView({
   );
 }
 
-function SourceView({ path, added }: { path: string; added: string | null }) {
+function SourceView({ path, added, preview }: { preview?: boolean; path: string; added: string | null }) {
   const [text, setText] = useState<string | null | undefined>(undefined);
   const navigate = useNavigate();
   const location = useLocation();
@@ -567,12 +675,17 @@ function SourceView({ path, added }: { path: string; added: string | null }) {
         >
           Back
         </button>
-        <h1 id="mem-h" tabIndex={-1}>
-          {path.split("/").pop()}
-        </h1>
+        {preview ? (
+          <h3>{path.split("/").pop()}</h3>
+        ) : (
+          <h1 id="mem-h" tabIndex={-1}>
+            {path.split("/").pop()}
+          </h1>
+        )}
         <p className="sec-note">
           <span className="mono">{path}</span>
-          {added && <> · Added {when(added.slice(0, 16).replace("T", " "))}</>}. A source is kept as it is; nothing changes it.
+          {added && <> · Added {when(added.slice(0, 16).replace("T", " "))}</>}. A source is kept as it is; nothing changes
+          it.
         </p>
       </div>
       {text === null ? <p className="sec-note">There is no source here.</p> : <pre className="pv-wrap">{text ?? ""}</pre>}

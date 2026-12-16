@@ -1,3 +1,8 @@
+import "@fontsource-variable/newsreader/standard.css";
+import "@fontsource-variable/geist";
+import "@fontsource-variable/geist-mono";
+import "@fontsource-variable/space-grotesk";
+
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
@@ -9,6 +14,13 @@ import "./design/theme.css";
 import "./design/markdown.css";
 import "./design/console.css";
 import "./design/memory.css";
+import "./design/studio.css";
+import "./design/atlas.css";
+import "./design/vision.css";
+import "./design/logbook.css";
+import "./design/unified.css";
+import "./design/visuals.css";
+import "./design/workspace.css";
 
 // A new build replaces the hashed chunk files, so a tab opened on an earlier
 // build can fail to load a chunk. Vite reports that as `vite:preloadError`:

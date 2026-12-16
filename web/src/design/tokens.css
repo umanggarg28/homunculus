@@ -15,7 +15,9 @@
   --point-lo: oklch(42% 0.04 245); --point-mid: oklch(70% 0.04 232); --point-hi: oklch(96% 0.02 215);
   --color-slot: oklch(21% 0.016 235);
   --color-attn: oklch(84% 0.15 76); --color-attn-hi: oklch(89% 0.13 80); --color-attn-ink: oklch(22% 0.05 76); --color-live: oklch(89% 0.19 126);
-  --font-display: "Geologica", ui-sans-serif, system-ui, sans-serif; --font-body: "Geologica", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Space Grotesk Variable", "Geist Variable", system-ui, sans-serif;
+  --font-body: "Geist Variable", system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, Menlo, monospace;
   --radius-card: 4px; --radius-pill: 999px; --rule-hair: 1px; --tick: 10px;
   --shadow-card: none;
   --tracking-display: -0.035em; --display-weight: 300;

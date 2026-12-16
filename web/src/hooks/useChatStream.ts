@@ -67,6 +67,7 @@ export function useChatStream(): UseChatStream {
   const reload = useCallback(async () => {
     try {
       const history = await api.history();
+      if (!abortRef.current) setToolCalls([]);
       setMessages(history.map((m) => ({ id: crypto.randomUUID(), ...m })));
     } catch {
       // Unreachable server: keep what is shown.
