@@ -51,7 +51,7 @@ export function GridView({ data, add, compact, current, change, viewName, onView
   const offset = Math.floor(row / count) * count;
   const visible = rows.slice(offset, offset + count).map((r, i) => ({ r, i: i + offset }));
   const groups = Array.from(new Set(visible.map(({ r }) => r[agent])));
-  const labelOf = (r: string[]) => r[label] || "—";
+  const labelOf = (r: string[]) => r[label] || "(blank)";
   return (
     <section className="viz-data" aria-label={"Data from " + origin}>
       <div className="viz-controls">
@@ -108,7 +108,7 @@ export function GridView({ data, add, compact, current, change, viewName, onView
               {visible.map(({ r, i }) => (
                 <tr key={i} data-picked={row === i} onClick={() => select(i)}>
                   {r.map((value, k) => (
-                    <td key={k}>{k === 0 ? <button onClick={() => select(i)}>{value || "—"}</button> : value}</td>
+                    <td key={k}>{k === 0 ? <button onClick={() => select(i)}>{value || "(blank)"}</button> : value}</td>
                   ))}
                 </tr>
               ))}

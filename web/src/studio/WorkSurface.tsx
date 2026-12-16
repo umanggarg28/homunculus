@@ -165,7 +165,7 @@ export function WorkSurface({
   const folder = ok && step.name === "list" && content && !/^\((empty|no skills)\)$/.test(content.trim());
   const include =
     add && path && ok && step.name !== "delete"
-      ? (text: string) => add(JSON.stringify(path) + (text ? " — " + JSON.stringify(text) : ""))
+      ? (text: string) => add(JSON.stringify(path) + (text ? ": " + JSON.stringify(text) : ""))
       : undefined;
   const command = step.name === "shell";
   return (
@@ -274,7 +274,7 @@ export function WorkSurface({
                       </td>
                       <td>{y}</td>
                       <td data-drop={change !== null && change < 0}>
-                        {change === null ? "—" : change > 0 ? "+" + change : change}
+                        {change === null ? "" : change > 0 ? "+" + change : change}
                       </td>
                     </tr>
                   );

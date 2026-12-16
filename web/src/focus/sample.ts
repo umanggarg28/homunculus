@@ -41,9 +41,9 @@ Field Notes   /   Photography
 03   Cover photograph
 
 ## Awaiting a release
-04   Portrait of Latha — permission pending`,
+04   Portrait of Latha, permission pending`,
     "One photograph still needs a release.",
-    "04   Portrait of Latha — permission pending",
+    "04   Portrait of Latha, permission pending",
   ],
   [
     "read",
