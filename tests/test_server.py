@@ -265,6 +265,27 @@ def test_the_built_console_is_served_with_its_routes(tmp_path: Path) -> None:
     assert client.get("/api").status_code == 404
 
 
+def test_the_console_page_is_checked_each_time_and_its_hashed_assets_are_kept(
+    tmp_path: Path,
+) -> None:
+    console = tmp_path / "console"
+    (console / "assets").mkdir(parents=True)
+    (console / "index.html").write_text("<html>console</html>")
+    (console / "sw.js").write_text("// worker")
+    (console / "assets" / "index-1a2b3c.js").write_text("console.log(1)")
+    activity = Activity(tmp_path)
+    client = TestClient(
+        create_app(ScriptedModel([]), [], activity, Approvals(tmp_path / "a.json"), console=console)
+    )
+
+    # The page names the build's files, so a stale copy would load the previous build.
+    for path in ("/", "/chat", "/sw.js"):
+        assert client.get(path).headers["cache-control"] == "no-cache", path
+    # A built file's name carries a hash of its content, so it never needs checking.
+    hashed = client.get("/assets/index-1a2b3c.js")
+    assert hashed.headers["cache-control"] == "public, max-age=31536000, immutable"
+
+
 def test_a_console_build_without_assets_still_starts(tmp_path: Path) -> None:
     console = tmp_path / "console"
     console.mkdir()

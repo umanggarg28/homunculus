@@ -2,7 +2,7 @@
 // Network-first for navigations, so a new build is picked up at once, and
 // cache-first for hashed build assets. API responses are never cached.
 
-const CACHE = "homunculus-shell-v1";
+const CACHE = "homunculus-shell-v2";
 const SHELL = ["/", "/manifest.json", "/icon.svg", "/icon-192.svg", "/icon-512.svg"];
 
 self.addEventListener("install", (event) => {
@@ -28,8 +28,10 @@ self.addEventListener("fetch", (event) => {
   if (url.pathname.startsWith("/api/")) return;
 
   if (req.mode === "navigate") {
+    // Past the browser's own cache too, so a page kept from an earlier build is never
+    // used while the network answers.
     event.respondWith(
-      fetch(req)
+      fetch(req, { cache: "no-cache" })
         .then((res) => {
           const copy = res.clone();
           caches.open(CACHE).then((c) => c.put("/", copy)).catch(() => {});

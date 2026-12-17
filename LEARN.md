@@ -441,7 +441,7 @@ A stream ends with exactly one of `done`, `error` or `stopped`.
 | `GET /api/turns/{id}/events` | That turn's events from the start, or after `Last-Event-ID`, then live |
 | `POST /api/turns/{id}/stop` | Stop it. Its stream ends with `stopped` |
 
-The server has two more jobs. `GET /api/history` returns the conversation so far, so the console can show it after a page reload. And when the console has been built, the server hands out its files: any address that is not under `/api/` gets the console's `index.html`, and the console itself works out which screen to show.
+The server has two more jobs. `GET /api/history` returns the conversation so far, so the console can show it after a page reload. And when the console has been built, the server hands out its files: any address that is not under `/api/` gets the console's `index.html`, and the console itself works out which screen to show. The page names the build's files by a hash of their content, so it is sent with `Cache-Control: no-cache` and the browser checks it on every load; the files under `/assets/` never change under one name, so the browser may keep them for a year.
 
 **A lock for one turn at a time.** `asyncio.Lock` is a token only one task can hold. `async with turn:` waits until the token is free, takes it, and gives it back when the block ends, even if an error happens inside. Each turn holds it for its whole reply, so a second message waits for the first.
 
@@ -484,7 +484,7 @@ All are local variables of `create_app`. The functions defined inside it can sti
 turns.start(work) -> Turn(id="1f68ddcd07d2139a", events=[], done=False, task=<Task>)
 ```
 
-Then [server.py:151](src/homunculus/server.py#L151) `return watch(turns.start(work))` returns at once with a `StreamingResponse` that follows this turn. Nothing has been sent yet.
+Then [server.py:169](src/homunculus/server.py#L169) `return watch(turns.start(work))` returns at once with a `StreamingResponse` that follows this turn. Nothing has been sent yet.
 
 **The turn task runs.** `work` first adds the opening event, then takes the lock and runs the loop. Each item becomes an event with the next number:
 
@@ -945,7 +945,7 @@ One line of the file, cut down:
 
 **From spans to jobs.** [activity.py:202](src/homunculus/activity.py#L202) `def jobs(spans: list[dict[str, Any]], events: list[dict[str, Any]]) -> list[dict[str, Any]]:` groups the spans and events by `traceId`. For each trace it finds the root ([activity.py:217](src/homunculus/activity.py#L217) `root = next((s for s in members if s["name"] == ROOT_SPAN), None)`), reads your message from the root, or from the turn's start event while the root is not written yet, and the reply from the root's attributes, and turns each `execute_tool` span into a step, in the order they started. Read the job aloud: "you asked me to note that you like green tea; I wrote tea.md, which worked; I replied Saved."
 
-**An approved action joins its trace later.** When the gate asks, the approval request stores the turn's W3C `traceparent`, the standard text form of a trace context: `"00-9f3c41d2...-df12ff...-01"`, meaning version, trace id, parent span id and flags. When you approve, the server passes it to `context_of`, which turns the text back into a context with OpenTelemetry's own W3C propagator, and [server.py:272](src/homunculus/server.py#L272) `span = activity.start_tool(` starts the approved run's `execute_tool` span under the original root, with the original tool call id. Its `homunculus.gate.answer` is `"ask"`, because that is what the gate answered, and its outcome is what the run did. So the job reads: asked (◷), then approved and done (✓).
+**An approved action joins its trace later.** When the gate asks, the approval request stores the turn's W3C `traceparent`, the standard text form of a trace context: `"00-9f3c41d2...-df12ff...-01"`, meaning version, trace id, parent span id and flags. When you approve, the server passes it to `context_of`, which turns the text back into a context with OpenTelemetry's own W3C propagator, and [server.py:290](src/homunculus/server.py#L290) `span = activity.start_tool(` starts the approved run's `execute_tool` span under the original root, with the original tool call id. Its `homunculus.gate.answer` is `"ask"`, because that is what the gate answered, and its outcome is what the run did. So the job reads: asked (◷), then approved and done (✓).
 
 ### Feedback
 
@@ -959,7 +959,7 @@ The GenAI conventions define one event for judging an agent's output: `gen_ai.ev
         gen_ai.evaluation.explanation = "Ask before saving"
 ```
 
-[server.py:321](src/homunculus/server.py#L321) `async def give_feedback(job: str, feedback: Feedback) -> dict[str, Any]:` finds the job, then [server.py:330](src/homunculus/server.py#L330) `found["feedback"] = activity.rate(` writes the event. `rate` attaches it to the job's root span by writing the job's trace id and root span id as a W3C traceparent and turning that into a context, the same way an approved action finds its trace, so a trace viewer shows the rating on the work it judges.
+[server.py:339](src/homunculus/server.py#L339) `async def give_feedback(job: str, feedback: Feedback) -> dict[str, Any]:` finds the job, then [server.py:348](src/homunculus/server.py#L348) `found["feedback"] = activity.rate(` writes the event. `rate` attaches it to the job's root span by writing the job's trace id and root span id as a W3C traceparent and turning that into a context, the same way an approved action finds its trace, so a trace viewer shows the rating on the work it judges.
 
 If you change your mind and press 👍, a second event is written. `jobs` keeps the latest one ([activity.py:212](src/homunculus/activity.py#L212) `ratings = {e["traceId"]: e for e in events if _is_rating(e)}`: a later event for the same trace replaces the earlier one in the dict, and only this program's `task_completion` evaluations labelled `pass` or `fail` count). Both stay in the file. A new rating starts with an empty reason box, so the old reason is never sent with it. Nothing reads the ratings yet. Ticket #17, the daily learning pass, is where they will be used.
 
@@ -1640,11 +1640,11 @@ The version is not a counter. It is a fingerprint of the text you were shown, so
 PUT /api/memory/pages/wiki/tea.md  {"text": "...without sugar.\n...", "version": "19a55810ef75..."}
 ```
 
-[server.py:479](src/homunculus/server.py#L479) `return memory.save(path, edit.text, edit.version)` hands it to memory. [memory.py:264](src/homunculus/memory.py#L264) `with self.lock:` waits if an agent's file tool is mid-change, then `_save` commits anything already changed on disk, and checks the fingerprint: [memory.py:271](src/homunculus/memory.py#L271) `if _version(self._read(name) or "") != version:`. The file still holds what you saw, so the fingerprints match. [memory.py:277](src/homunculus/memory.py#L277) `(self.root / name).write_text(text, encoding="utf-8")` writes your text, and the same `take_hand_edits` the loop calls commits it as `Operator | Hand edit: wiki/tea.md` and logs `{"time": "2026-11-19 04:48", "action": "hand edit", "path": "wiki/tea.md"}`. The reply carries the new version, `dfea59b1edbb...`.
+[server.py:497](src/homunculus/server.py#L497) `return memory.save(path, edit.text, edit.version)` hands it to memory. [memory.py:264](src/homunculus/memory.py#L264) `with self.lock:` waits if an agent's file tool is mid-change, then `_save` commits anything already changed on disk, and checks the fingerprint: [memory.py:271](src/homunculus/memory.py#L271) `if _version(self._read(name) or "") != version:`. The file still holds what you saw, so the fingerprints match. [memory.py:277](src/homunculus/memory.py#L277) `(self.root / name).write_text(text, encoding="utf-8")` writes your text, and the same `take_hand_edits` the loop calls commits it as `Operator | Hand edit: wiki/tea.md` and logs `{"time": "2026-11-19 04:48", "action": "hand edit", "path": "wiki/tea.md"}`. The reply carries the new version, `dfea59b1edbb...`.
 
 Your new line has no footnote, and nothing refuses it. The agent's source checks are for what the model writes; you are the source of your own corrections. Only the cap applies, because it keeps the prompt small whoever writes.
 
-Now send the same save again, still from `19a55810ef75...`. The file's fingerprint is `dfea59b1edbb...`, so [memory.py:272](src/homunculus/memory.py#L272) `raise Stale(f"{name} has changed since you opened it.")` stops it before anything is written, and [server.py:483](src/homunculus/server.py#L483) `raise HTTPException(status_code=409, detail=str(stale)) from None` answers 409. The same happens when the agent changed the page while you were editing: your save can never wipe out a change you did not see.
+Now send the same save again, still from `19a55810ef75...`. The file's fingerprint is `dfea59b1edbb...`, so [memory.py:272](src/homunculus/memory.py#L272) `raise Stale(f"{name} has changed since you opened it.")` stops it before anything is written, and [server.py:501](src/homunculus/server.py#L501) `raise HTTPException(status_code=409, detail=str(stale)) from None` answers 409. The same happens when the agent changed the page while you were editing: your save can never wipe out a change you did not see.
 
 Why the lock: tools run in worker threads. Without [files.py:243](src/homunculus/tools/files.py#L243) `with memory.lock:` around each file tool, your save could run between the agent writing `tea.md` and committing it, and the agent's write would be committed under your name, then protected from the agent as if you had made it.
 
@@ -1920,7 +1920,7 @@ waker.take()  ->  "Wake now"        today's count goes from 0 to 1
 
 `take` also resets the timer: [waker.py:271](src/homunculus/waker.py#L271) `self._state["last_wake"] = now.isoformat()`, so the hourly timer counts from this wake-up, and [waker.py:296](src/homunculus/waker.py#L296) `if now - datetime.fromisoformat(self._state["last_wake"]) >= self._every:` will not fire again for an hour. Before any of that, [waker.py:280](src/homunculus/waker.py#L280) `if self._state["woken"] >= self._limits.wakeups_per_day:` keeps the day to 24.
 
-The server starts a fresh job: [server.py:398](src/homunculus/server.py#L398) `wake_prompt(waker.now(), reason, _routine_instructions(skills, reason)),` is the opening message, "It is Wednesday 25 November 2026, 03:24. You woke up on your own (the operator pressed Wake now)...", and the history is an empty list, so nothing of your chat reaches it.
+The server starts a fresh job: [server.py:416](src/homunculus/server.py#L416) `wake_prompt(waker.now(), reason, _routine_instructions(skills, reason)),` is the opening message, "It is Wednesday 25 November 2026, 03:24. You woke up on your own (the operator pressed Wake now)...", and the history is an empty list, so nothing of your chat reaches it.
 
 The agent read its notes and chapter 7, wrote `book/chapter-8-outline.md` (a new file, so the gate let it), and edited `todo.md` to put a question for you at the top: who is in the boat, and does the keeper arrive. Because that file was new, [loop.py:348](src/homunculus/loop.py#L348) `own_files.add(path)` remembers it as its own, in `waker.json`. The job cost $0.003.
 
@@ -1933,7 +1933,7 @@ changes({"path": "book/chapter-7.md", "content": "..."})        ->  (["book/chap
 changes({"path": "book/chapter-8-outline.md", "content": "..."}) ->  ([], ["book/chapter-8-outline.md"])   new
 ```
 
-If you had written to it during the first wake-up, [server.py:116](src/homunculus/server.py#L116) `give_way["reason"] = "operator"` would have been set, and at the next step boundary [loop.py:258](src/homunculus/loop.py#L258) `stop = INTERRUPTED[asked] if asked in INTERRUPTED else None` would have ended the job with "Stopped for your message. Steps that already ran were not undone."
+If you had written to it during the first wake-up, [server.py:134](src/homunculus/server.py#L134) `give_way["reason"] = "operator"` would have been set, and at the next step boundary [loop.py:258](src/homunculus/loop.py#L258) `stop = INTERRUPTED[asked] if asked in INTERRUPTED else None` would have ended the job with "Stopped for your message. Steps that already ran were not undone."
 
 Where the value lives: the outline in the workspace; the question at the top of `memory/todo.md`; the fact the outline is its own in `waker.json`; the two jobs in Activity as "On its own (Wake now)". Your chat history has none of it.
 
@@ -2063,7 +2063,7 @@ Then [loop.py:163](src/homunculus/loop.py#L163) `instructions += "\n\n" + local_
 
 Two other messages in the same run, "Hi, how are you?" and a request to summarise a chapter, read no skill.
 
-**Handed over by a routine.** `routines.toml` has `skill = "morning-brief"`, `at = "07:00"`, `days = "every day"`. At 07:01 the waker's `peek()` finds it due, after the last time it handled, 06:55 when it was first seen, and within 2 hours, so [waker.py:292](src/homunculus/waker.py#L292) `return ROUTINE + routine.skill` gives the reason `"the routine morning-brief"`. The server reads the skill as the routine runs, with [server.py:514](src/homunculus/server.py#L514) `found = skills.instructions(name) if skills is not None else None`, and `wake_prompt` puts it in the opening message:
+**Handed over by a routine.** `routines.toml` has `skill = "morning-brief"`, `at = "07:00"`, `days = "every day"`. At 07:01 the waker's `peek()` finds it due, after the last time it handled, 06:55 when it was first seen, and within 2 hours, so [waker.py:292](src/homunculus/waker.py#L292) `return ROUTINE + routine.skill` gives the reason `"the routine morning-brief"`. The server reads the skill as the routine runs, with [server.py:532](src/homunculus/server.py#L532) `found = skills.instructions(name) if skills is not None else None`, and `wake_prompt` puts it in the opening message:
 
 ```
 "It is Thursday 26 November 2026, 07:01. You woke up on your own (the routine morning-brief); ...
@@ -2231,9 +2231,9 @@ Chapter 7's screens show what happened, spread over several places. While the ag
 
 **Two halves, one turn.** The conversation sits on the right and the work on the left. The work area shows one turn at a time: the one you picked from a **Worked for** row or the Library, else the turn running now, else the latest one in the log.
 
-**A title from a second call.** As a turn you started begins, [loop.py:215](src/homunculus/loop.py#L215) `naming = asyncio.create_task(namer(text))` asks the same model, in a call of its own, for a title of at most eight words. It sees only your request, so it can start at once and adds no wait. When it is ready, [server.py:143](src/homunculus/server.py#L143) `await running.add("title", {"text": item.text})` sends it. [loop.py:481](src/homunculus/loop.py#L481) `activity.event(TURN_TITLE, parent, {"homunculus.title": text})` records it on the turn, and [activity.py:264](src/homunculus/activity.py#L264) `job["title"] = titles[trace_id]["attributes"].get("homunculus.title")` hands it back with the job after a reload. A failed title call is recorded as `homunculus.turn.title_failed` with its reason, and the screen says "New run". At the end the turn waits at most 5 seconds for a title still being written: [loop.py:266](src/homunculus/loop.py#L266) `await asyncio.wait({naming}, timeout=TITLE_WAIT_SECONDS)`.
+**A title from a second call.** As a turn you started begins, [loop.py:215](src/homunculus/loop.py#L215) `naming = asyncio.create_task(namer(text))` asks the same model, in a call of its own, for a title of at most eight words. It sees only your request, so it can start at once and adds no wait. When it is ready, [server.py:161](src/homunculus/server.py#L161) `await running.add("title", {"text": item.text})` sends it. [loop.py:481](src/homunculus/loop.py#L481) `activity.event(TURN_TITLE, parent, {"homunculus.title": text})` records it on the turn, and [activity.py:264](src/homunculus/activity.py#L264) `job["title"] = titles[trace_id]["attributes"].get("homunculus.title")` hands it back with the job after a reload. A failed title call is recorded as `homunculus.turn.title_failed` with its reason, and the screen says "New run". At the end the turn waits at most 5 seconds for a title still being written: [loop.py:266](src/homunculus/loop.py#L266) `await asyncio.wait({naming}, timeout=TITLE_WAIT_SECONDS)`.
 
-**Cost from the provider.** Each model call ends with [server.py:141](src/homunculus/server.py#L141) `await running.add("usage", dataclasses.asdict(item))`: tokens in, tokens out, tokens read from the cache and the cost OpenRouter reported. The meter adds them up. When no call reported a cost it says "Not reported", because $0 would be a claim nobody made.
+**Cost from the provider.** Each model call ends with [server.py:159](src/homunculus/server.py#L159) `await running.add("usage", dataclasses.asdict(item))`: tokens in, tokens out, tokens read from the cache and the cost OpenRouter reported. The meter adds them up. When no call reported a cost it says "Not reported", because $0 would be a claim nobody made.
 
 **The conversation and the log are matched, not merged.** The server keeps the conversation (`/api/history`) and the activity log (`/api/activity`) apart. The screen pairs each reply with its job by the request text, in order, using each job once.
 
