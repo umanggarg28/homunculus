@@ -6,7 +6,7 @@ import pytest
 from scripted_model import ScriptedModel
 
 from homunculus import loop
-from homunculus.activity import Activity
+from homunculus.activity import TITLE_FAILED, Activity
 from homunculus.approvals import Approvals
 from homunculus.model import Message, Model, ModelError, ToolCall, Usage
 
@@ -131,7 +131,7 @@ async def test_a_failed_title_leaves_the_turn_untitled_and_is_recorded(
     assert not any(isinstance(item, loop.Title) for item in items)
     [job] = activity.jobs()
     assert job["title"] is None
-    [failed] = [e for e in activity.events() if e.get("eventName") == loop.TITLE_FAILED]
+    [failed] = [e for e in activity.events() if e.get("eventName") == TITLE_FAILED]
     assert "Could not reach the model" in failed["attributes"]["homunculus.error"]
 
 
