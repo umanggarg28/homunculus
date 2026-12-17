@@ -2237,7 +2237,7 @@ Chapter 7's screens show what happened, spread over several places. While the ag
 
 **The conversation and the log are matched, not merged.** The server keeps the conversation (`/api/history`) and the activity log (`/api/activity`) apart. The screen pairs each reply with its job by the request text, in order, using each job once.
 
-**What you decided stays visible.** A step that asked you keeps the outcome `waiting` in the log, because that is what happened at the time. The approvals say how you answered. The screen joins the two, so a past run says "you allowed it" on that step.
+**One action is one step.** A step that asked you keeps the outcome `waiting` in the log, because that is what happened at the time. Once you allow it, the action runs and joins the same job as a step of its own, with the same request id. The approvals say how you answered. The screen joins all three, so a past run shows the action that ran, in green, in the place where it asked. A request you turned down says "you said no".
 
 **Where the agent is looking.** A square frame (`now/gaze.ts`) moves to what the agent attends to: the line it is reading, the action it is taking, or the card that needs you. It slides for a short move and fades for a jump over 220 pixels. The globe (`now/DotGlobe.tsx`) is the agent itself: 170 dots that turn faster while it works, turn amber and breathe while it waits for you, and swell once when it is done.
 
@@ -2282,7 +2282,7 @@ meterFor(usage) -> { input: 4101, output: 76, cached: 1792, cost: 0.00023439 }  
 money(0.00023439) -> "0.00023"
 ```
 
-`money` shows dollars to a tenth of a cent, but this run cost less than that, and three places would show `0.000`, as if it were free. [model.ts:246](web/src/now/model.ts#L246) `return cost.toFixed(1 - Math.floor(Math.log10(cost))).replace(/0+$/, "");` keeps two significant figures instead: `log10(0.00023439)` is about -3.6, its floor is -4, so it keeps 5 places. The Cost figure reads `$0.00023`, and the tooltip gives the tokens.
+`money` shows dollars to a tenth of a cent, but this run cost less than that, and three places would show `0.000`, as if it were free. [model.ts:257](web/src/now/model.ts#L257) `return cost.toFixed(1 - Math.floor(Math.log10(cost))).replace(/0+$/, "");` keeps two significant figures instead: `log10(0.00023439)` is about -3.6, its floor is -4, so it keeps 5 places. The Cost figure reads `$0.00023`, and the tooltip gives the tokens.
 
 **The chips.** `toolCalls` is a list of 1 `ToolStep`. `decided(toolCalls, approvals)` leaves it as it is, since nothing asked. Then:
 
@@ -2293,7 +2293,7 @@ chipsFor([{ name: "list", arguments: '{"path":"."}', outcome: "ok", … }], true
 
 `state` is `live` because the turn is still running and this is its last step. Once `done` arrives it becomes `done`, and the agent says `doneLine(1, 0.00023439) -> "Done. One action, $0.00023."`. `file` is null because a listing works on no single file, so the viewer stays on "No file open".
 
-**After a reload.** The page asks `/api/history` and gets `messages`, a list of 4: `Hello`, its reply, your request and its reply. It asks `/api/activity` and gets `jobs`, a list of 2, newest first, each with its `steps` and `title`. [model.ts:225](web/src/now/model.ts#L225) `const queue = jobs.filter((j) => !j.unprompted && !j.notice).reverse();` puts them oldest first. `turnsFor` then walks the messages. At index 0, `Hello` finds the first job and holds it open. At index 1, the reply takes that job. Index 2 finds the second job, and index 3 takes it:
+**After a reload.** The page asks `/api/history` and gets `messages`, a list of 4: `Hello`, its reply, your request and its reply. It asks `/api/activity` and gets `jobs`, a list of 2, newest first, each with its `steps` and `title`. [model.ts:236](web/src/now/model.ts#L236) `const queue = jobs.filter((j) => !j.unprompted && !j.notice).reverse();` puts them oldest first. `turnsFor` then walks the messages. At index 0, `Hello` finds the first job and holds it open. At index 1, the reply takes that job. Index 2 finds the second job, and index 3 takes it:
 
 ```
 turnsFor(messages, jobs) -> Map { 1 -> job "Hello", 3 -> job "List the files in my workspace." }
@@ -2308,7 +2308,7 @@ chipsFor([read…, { name: "delete", arguments: '{"path": "old-draft.md"}', outc
   -> { n: 2, label: "old-draft.md, waiting for you", icon: "pen", state: "ask", file: "old-draft.md" }
 ```
 
-The card shows `Delete old-draft.md?`. A click does nothing. Holding for 600 milliseconds (`HOLD_MS` in `approvals/useAsk.ts`), or holding O, approves it. The server runs the delete and writes a notice into the conversation, such as `Approved: request 7f3a1c, delete {"path": "old-draft.md"}. It ran, and its result is in Activity.`. The conversation does not print that. [model.ts:271](web/src/now/model.ts#L271) `const id = /request ([\w-]+),/.exec(notice)?.[1];` finds `7f3a1c`, and the approval with that id says `approved`:
+The card shows `Delete old-draft.md?`. A click does nothing. Holding for 600 milliseconds (`HOLD_MS` in `approvals/useAsk.ts`), or holding O, approves it. The server runs the delete and writes a notice into the conversation, such as `Approved: request 7f3a1c, delete {"path": "old-draft.md"}. It ran, and its result is in Activity.`. The conversation does not print that. [model.ts:282](web/src/now/model.ts#L282) `const id = /request ([\w-]+),/.exec(notice)?.[1];` finds `7f3a1c`, and the approval with that id says `approved`:
 
 ```
 receiptOf(notice, approvals) -> { text: "Deleted old-draft.md", ok: true, at: "2026-12-17T…" }   a Receipt
@@ -2316,7 +2316,14 @@ receiptOf(notice, approvals) -> { text: "Deleted old-draft.md", ok: true, at: "2
 
 That draws one row with a tick: `Deleted old-draft.md`, and the time.
 
-**The same step, after a reload.** The log still has that step with `outcome: "waiting"` and `request: "7f3a1c"`. [model.ts:185](web/src/now/model.ts#L185) `const decided = s.outcome === "waiting" && s.request ? DECIDED[status.get(s.request) ?? "pending"] : undefined;` looks up `7f3a1c`, finds `approved` and gives `"allowed"`. So the chip becomes `{ label: "old-draft.md, you allowed it", state: "allowed" }`, in green. The delete that then ran is in the log as a step of its own, `Deleted old-draft.md`.
+**The same step, after a reload.** The job now has three steps: the read, the delete that asked (`outcome: "waiting"`, `request: "7f3a1c"`) and the delete that ran (`outcome: "ok"`, the same `request`). `stepsOf(job, approvals)` looks up `7f3a1c`, finds `approved` and gives `"allowed"`. It shows the delete that ran in the place of the one that asked, and leaves out the second copy:
+
+```
+stepsOf(job, approvals) -> [read…, { name: "delete", outcome: "ok", decided: "allowed", … }]   a list of 2
+chipsFor(…, false)[1]   -> { n: 2, label: "Deleted old-draft.md", state: "allowed", … }
+```
+
+So the run has two actions, and the second is green. Read without the approvals, as the Library does to list files, `stepsOf(job)` keeps all three steps from the log.
 
 **Where each value lives.** `title`, `usage` and `toolCalls` belong to `useChatStream` and last for one turn. `jobs` and `approvals` come from the server and outlast the page. `turnsFor`, `stepsOf`, `decided`, `chipsFor`, `meterFor` and `receiptOf` keep nothing: each is worked out again from those on every draw. The title is the one value that crosses over. It arrives in the stream, is kept in the log as `homunculus.title`, and comes back with the job.
 
@@ -2360,13 +2367,13 @@ def test_now_shows_the_work_and_holds_a_delete_until_it_is_allowed(
 
         page.reload()
         expect(talk).to_contain_text("Saturday works if the portrait is cleared.")
-        expect(work.get_by_role("list", name="Actions")).to_contain_text(
-            "old-draft.md, you allowed it"
-        )
+        actions = work.get_by_role("list", name="Actions").get_by_role("listitem")
+        expect(actions).to_have_count(2)
+        expect(actions.last).to_contain_text("Deleted old-draft.md")
         expect(page.get_by_role("list", name="Lines of launch.md")).to_contain_text("Saturday")
 ```
 
-In plain English: "Now shows what the agent read and holds a delete until you hold to allow it. A click alone is not enough. After a reload, what you allowed still shows." It runs the real server and the built console in a real browser, and only the model is scripted. The pure parts have their own tests in `web/src/now/model.test.ts`, run with `npm test` in `web/`. One of them keeps the meter honest:
+In plain English: "Now shows what the agent read and holds a delete until you hold to allow it. A click alone is not enough. After a reload, the delete you allowed shows as one action." It runs the real server and the built console in a real browser, and only the model is scripted. The pure parts have their own tests in `web/src/now/model.test.ts`, run with `npm test` in `web/`. One of them keeps the meter honest:
 
 ```ts
 expect(money(0.00023)).toBe("0.00023");

@@ -51,9 +51,12 @@ export function chipsFor(steps: ShownStep[], running: boolean): Chip[] {
     if (step.decided)
       return {
         n: i + 1,
-        label: `${subject}, ${step.decided === "allowed" ? "you allowed it" : "you said no"}`,
+        label:
+          step.outcome !== "waiting"
+            ? stepWords(step).title
+            : `${subject}, ${step.decided === "allowed" ? "you allowed it" : "you said no"}`,
         icon: ICONS[step.name] ?? "tool",
-        state: step.decided === "allowed" ? "allowed" : "done",
+        state: step.outcome === "failed" ? "failed" : step.decided === "allowed" ? "allowed" : "done",
         file: pathOf(step),
       };
     const waiting = step.outcome === "waiting";
@@ -166,9 +169,8 @@ export function workedFor(steps: ToolStep[], ms: number): string {
   return [`Worked for ${took}`, ...parts].join(", ");
 }
 
-/** A step as the work area shows it. A past step that asked the operator keeps its
- *  outcome from the log, and says how the operator answered once they have. The step
- *  that then ran is in the log as its own step. */
+/** A step as the work area shows it. A past step that asked the operator says how they
+ *  answered; once the action it asked for has run, it is shown as that action. */
 export type ShownStep = ToolStep & { decided?: "allowed" | "denied" };
 
 const DECIDED: Partial<Record<Approval["status"], ShownStep["decided"]>> = {
@@ -178,20 +180,29 @@ const DECIDED: Partial<Record<Approval["status"], ShownStep["decided"]>> = {
 };
 
 /** A past job's steps in the shape the live stream reports, so one work area shows both.
- *  The activity log does not keep each step's duration. */
+ *  The activity log does not keep each step's duration. An approved action joins the job
+ *  that asked as a step of its own, with the same request id; it is shown in the place
+ *  of the request, so one action is one step. */
 export function stepsOf(job: Job, approvals: Approval[] = []): ShownStep[] {
   const status = new Map(approvals.map((a) => [a.id, a.status]));
-  return job.steps.map((s) => {
+  const allowed = (request: string | null) => !!request && DECIDED[status.get(request) ?? "pending"] === "allowed";
+  const asked = new Set(job.steps.filter((s) => s.outcome === "waiting" && allowed(s.request)).map((s) => s.request));
+  const ran = new Map(job.steps.filter((s) => s.outcome !== "waiting" && s.request).map((s) => [s.request, s]));
+  return job.steps.flatMap((s) => {
+    if (s.outcome !== "waiting" && asked.has(s.request)) return [];
     const decided = s.outcome === "waiting" && s.request ? DECIDED[status.get(s.request) ?? "pending"] : undefined;
-    return {
-      name: s.name,
-      arguments: s.arguments,
-      answer: s.answer,
-      result: s.result,
-      outcome: s.outcome,
-      durationMs: 0,
-      ...(decided && { decided }),
-    };
+    const shown = (decided === "allowed" && ran.get(s.request)) || s;
+    return [
+      {
+        name: shown.name,
+        arguments: shown.arguments,
+        answer: shown.answer,
+        result: shown.result,
+        outcome: shown.outcome,
+        durationMs: 0,
+        ...(decided && { decided }),
+      },
+    ];
   });
 }
 

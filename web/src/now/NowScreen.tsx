@@ -74,11 +74,9 @@ export function NowScreen({ draft, setDraft }: { draft: string; setDraft: (text:
   const [theme, toggleTheme] = useTheme();
   const [now, setNow] = useState(() => new Date());
   const heard = voiceOf(state, today, now);
-  // A job just done says how many actions it took and what they cost.
-  const voice =
-    state.kind === "done" && chat.startedAt
-      ? { ...heard, pill: "Done", say: doneLine(chat.toolCalls.length, meterFor(chat.usage).cost) }
-      : heard;
+  // A turn run from this page stays done until the next one starts, so the result is
+  // still there when you look back. The shared state turns ready after a few seconds.
+  const kind = state.kind === "ready" && chat.startedAt !== null ? "done" : state.kind;
 
   const [jobs, setJobs] = useState<Job[]>([]);
   const loadJobs = useCallback(() => {
@@ -144,6 +142,20 @@ export function NowScreen({ draft, setDraft }: { draft: string; setDraft: (text:
       : latest
         ? fromJob(latest, approvals)
         : null;
+
+  // A job just done says how many actions it took and what they cost, counted from its
+  // record once it is in the log, the same record the work area shows.
+  const finished = logged ? fromJob(logged, approvals) : null;
+  const voice =
+    kind === "done" && chat.startedAt
+      ? {
+          ...heard,
+          pill: "Done",
+          say: finished
+            ? doneLine(finished.steps.length, finished.meter?.cost ?? finished.cost)
+            : doneLine(chat.toolCalls.length, meterFor(chat.usage).cost),
+        }
+      : heard;
 
   const empty = !chat.messages.length && !chat.historyLoading && !chat.sending;
   const [full, setFull] = useState(false);
@@ -233,25 +245,25 @@ export function NowScreen({ draft, setDraft }: { draft: string; setDraft: (text:
         g.reset();
       };
     }
-    if (state.kind === "waiting" && ask) return g.aim(find(".ask"), "Needs you");
-    if (state.kind === "thinking") return writing ? g.aim(find(".reply"), "Writing") : g.aim(find(".you"), "Reading your request");
-    if (state.kind === "working" && step) {
+    if (kind === "waiting" && ask) return g.aim(find(".ask"), "Needs you");
+    if (kind === "thinking") return writing ? g.aim(find(".reply"), "Writing") : g.aim(find(".you"), "Reading your request");
+    if (kind === "working" && step) {
       if (selected) return g.reset();
       const current = chat.toolCalls[step - 1];
       const chip = chipsFor(chat.toolCalls, true)[step - 1];
       if (current.name === "read" && current.outcome === "ok") return g.aim(find(".viewer .lines") ?? find(".viewer"), `Reading ${pathOf(current)}`);
       return g.aim(find(`.chips [data-step="${step}"]`), chip.label);
     }
-    if (state.kind === "done") return g.aim(find(".done-row") ?? find(".reply"), "Done");
+    if (kind === "done") return g.aim(find(".done-row") ?? find(".reply"), "Done");
     g.reset();
-  }, [state.kind, step, writing, ask, empty, full, selected, chat.toolCalls]);
+  }, [kind, step, writing, ask, empty, full, selected, chat.toolCalls]);
 
   return (
     <div
       className={"hx" + (flight ? " flying" : "")}
       ref={root}
       data-mode={theme}
-      data-state={STATE[state.kind]}
+      data-state={STATE[kind]}
       data-view={empty ? "empty" : "run"}
       data-focus={ask && !empty ? "ask" : undefined}
       data-full={full || undefined}

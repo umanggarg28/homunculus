@@ -173,13 +173,26 @@ describe("an answered request in a past turn", () => {
   const approval = (status: "approved" | "denied" | "pending") =>
     ({ id: "r1", status }) as unknown as import("@/lib/api").Approval;
 
-  it("says the operator allowed it, and the step that ran stays its own", () => {
+  it("shows an allowed request as the one action that ran", () => {
     const chips = chipsFor(stepsOf(past, [approval("approved")]), false);
 
-    expect(chips.map((c) => [c.label, c.state])).toEqual([
-      ["old.md, you allowed it", "allowed"],
-      ["Deleted old.md", "done"],
-    ]);
+    expect(chips.map((c) => [c.n, c.label, c.state])).toEqual([[1, "Deleted old.md", "allowed"]]);
+  });
+
+  it("shows an allowed action that then failed as failed", () => {
+    const failed = { ...past, steps: [past.steps[0], { ...past.steps[1], outcome: "failed" as const, result: "No such file." }] };
+
+    expect(chipsFor(stepsOf(failed, [approval("approved")]), false)[0].state).toBe("failed");
+  });
+
+  it("keeps the log as it is when it is read without the approvals", () => {
+    expect(stepsOf(past)).toHaveLength(2);
+  });
+
+  it("says the operator allowed it until the action is in the log", () => {
+    const answered = { ...past, steps: past.steps.slice(0, 1) };
+
+    expect(chipsFor(stepsOf(answered, [approval("approved")]), false)[0].label).toBe("old.md, you allowed it");
   });
 
   it("says the operator said no", () => {

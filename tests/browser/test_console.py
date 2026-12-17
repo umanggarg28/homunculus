@@ -223,9 +223,9 @@ def test_now_shows_the_work_and_holds_a_delete_until_it_is_allowed(
 
         page.reload()
         expect(talk).to_contain_text("Saturday works if the portrait is cleared.")
-        expect(work.get_by_role("list", name="Actions")).to_contain_text(
-            "old-draft.md, you allowed it"
-        )
+        actions = work.get_by_role("list", name="Actions").get_by_role("listitem")
+        expect(actions).to_have_count(2)
+        expect(actions.last).to_contain_text("Deleted old-draft.md")
         expect(page.get_by_role("list", name="Lines of launch.md")).to_contain_text("Saturday")
 
 
