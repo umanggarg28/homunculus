@@ -3,6 +3,7 @@ import { api } from "@/lib/api";
 import { parseSseChunks } from "@/lib/sse";
 import { recordTurnEvent } from "@/lib/turnEvents";
 import type { StepOutcome, ToolStep } from "@/lib/toolSteps";
+import type { Usage } from "@/now/model";
 
 export interface ChatMessage {
   id: string;
@@ -26,6 +27,12 @@ interface UseChatStream {
   messages: ChatMessage[];
   /** Tool steps of the reply currently being written, in order. */
   toolCalls: ToolStep[];
+  /** The current turn's model calls, as the server reported their usage. */
+  usage: Usage[];
+  /** The current turn's title, once it has been written. */
+  title: string | null;
+  /** When the current turn started, in this browser's clock. */
+  startedAt: number | null;
   sending: boolean;
   historyLoading: boolean;
   send: (text: string) => Promise<void>;
@@ -58,6 +65,9 @@ export function useChatStream(): UseChatStream {
   const [toolCalls, setToolCalls] = useState<ToolStep[]>([]);
   const [sending, setSending] = useState(false);
   const [historyLoading, setHistoryLoading] = useState(true);
+  const [usage, setUsage] = useState<Usage[]>([]);
+  const [title, setTitle] = useState<string | null>(null);
+  const [startedAt, setStartedAt] = useState<number | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const turnRef = useRef<string | null>(null);
   // [stop] pressed before the turn's first event arrived, so before its id was known.
@@ -84,6 +94,9 @@ export function useChatStream(): UseChatStream {
     async (start: (signal: AbortSignal) => Promise<Response>, text?: string): Promise<boolean> => {
       setSending(true);
       setToolCalls([]);
+      setUsage([]);
+      setTitle(null);
+      setStartedAt(Date.now());
       const assistantId = crypto.randomUUID();
       const now = new Date().toISOString();
       const placeholder = (message: string): ChatMessage[] => [
@@ -133,6 +146,10 @@ export function useChatStream(): UseChatStream {
                   if (stopWantedRef.current) api.stopTurn(data.id).catch(() => undefined);
                 } else if (event.event === "delta") {
                   update((m) => ({ ...m, content: m.content + data.text, retrying: undefined }));
+                } else if (event.event === "usage") {
+                  setUsage((prev) => [...prev, data as Usage]);
+                } else if (event.event === "title") {
+                  setTitle(data.text);
                 } else if (event.event === "retrying") {
                   update((m) => ({ ...m, retrying: `Retrying (${data.attempt} of ${data.of})` }));
                 } else if (event.event === "notice") {
@@ -232,5 +249,5 @@ export function useChatStream(): UseChatStream {
     else stopWantedRef.current = true;
   }, []);
 
-  return { messages, toolCalls, sending, historyLoading, send, cancel, reload };
+  return { messages, toolCalls, usage, title, startedAt, sending, historyLoading, send, cancel, reload };
 }

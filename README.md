@@ -68,7 +68,7 @@ curl -N -X POST http://127.0.0.1:8765/api/chat \
   -d '{"message": "Hello"}'
 ```
 
-The check passes when the reply arrives as a series of `delta` events and ends with `done`. For example:
+The check passes when the reply arrives as a series of `delta` events and ends with `done`. Along the way come a `usage` event after each model call, with its tokens and cost, and a `title` for the turn whenever it is ready. For example:
 
 ```
 event: delta
@@ -76,6 +76,12 @@ data: {"text": "Hello"}
 
 event: delta
 data: {"text": "! How can I help?"}
+
+event: usage
+data: {"input_tokens": 2010, "output_tokens": 50, "cached_input_tokens": 0, "cost_usd": 0.00016074}
+
+event: title
+data: {"text": "Greeting"}
 
 event: done
 data: {}
@@ -173,13 +179,25 @@ It does nothing until `identifiers.txt` exists, so it is safe in any clone.
 
 ## The web console
 
-Dark is the default. Use the sun or moon in the top bar to switch themes. The browser remembers your preference. The selected action and its source share a highlight. Approval requests use amber, and failures use coral.
+The console follows your system's light or dark setting. Use the sun or moon in the top bar to choose one, and the browser remembers it. The selected action and its source share a highlight. Approval requests use amber, and failures use coral.
 
-Open **Now** at `/` to see the logbook. The alias `/?view=logbook` opens the same screen. A text-only reply stays in one column. On desktop, recorded work opens to the left of the conversation. A line connects a matching passage or row to the reply while both are in view. Hover over another underlined passage or focus it with the keyboard to preview its source. Select it to keep that action in view. **Quote line** puts the text and its location into your draft.
+### Now
+
+Open **Now** at `/` and ask for something. The globe moves from the middle of the screen into the conversation, and the work appears beside it as it happens: a title written from your request, when it started, how long it has taken, how many actions and what they cost. Below that is one row per action and the file the agent is reading, with line numbers. A square frame follows the agent's attention: the line it is reading, the action it is taking, or the card that needs you.
+
+![A run waiting for approval to delete a file, with the file the agent read on the left and the approval card on the right](docs/images/now-needs-approval.jpg)
+
+When an action needs you, the card shows exactly what will happen. Press and hold **Hold to allow once**, or hold O. A click alone does nothing. **Don't allow**, or D, declines it. Once the action runs, a receipt appears in the conversation. Each reply has a **Worked for** row: select it to see that run's work. **Library** (Command-K or Control-K) finds earlier runs and files. **Focus** hides the conversation so the work fills the screen. The screenshots use a sample workspace.
+
+<img src="docs/images/now-phone.jpg" alt="The same run on a phone after the delete was allowed, with its receipt and the agent's reply" width="320">
+
+### Logbook
+
+The earlier logbook is at `/logbook`, and `/?view=logbook` opens the same screen. Its parts move to Now over the next releases. A text-only reply stays in one column. On desktop, recorded work opens to the left of the conversation. A line connects a matching passage or row to the reply while both are in view. Hover over another underlined passage or focus it with the keyboard to preview its source. Select it to keep that action in view. **Quote line** puts the text and its location into your draft.
 
 ![The cost mentioned in the reply selects Chennai on the map and in the recorded table](docs/images/console-logbook.jpg)
 
-Try `/?view=logbook&sample=itinerary` to explore an editable example. Select a stop, then switch between **Map**, **Schedule**, **Chart** and **Table**. Edit activities and costs directly beside the map. **Source** shows the question and CSV. **Send to Homunculus** submits them together. If a reply matches a unique label and number in the submitted table, choose **View row** to inspect the match. The screenshot uses a sample file and a recorded reply fixture.
+Try `/logbook?sample=itinerary`, or **Try the sample itinerary** on Now, to explore an editable example. Select a stop, then switch between **Map**, **Schedule**, **Chart** and **Table**. Edit activities and costs directly beside the map. **Source** shows the question and CSV. **Send to Homunculus** submits them together. If a reply matches a unique label and number in the submitted table, choose **View row** to inspect the match. The screenshot uses a sample file and a recorded reply fixture.
 
 The workspace offers views based on the data available in each run.
 
@@ -231,6 +249,7 @@ uv run mypy          # type checks
 uv run ruff check    # lint
 uv run ruff format   # formatting
 uv run python scripts/check_learn_links.py   # every line reference in LEARN.md still matches the code
+(cd web && npm test)                          # the console's logic (Vitest)
 
 # The console in a real browser (needs the console built and Chromium installed)
 uv run playwright install chromium
