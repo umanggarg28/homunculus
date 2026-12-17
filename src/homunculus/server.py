@@ -12,6 +12,7 @@ from fastapi import BackgroundTasks, FastAPI, Header, HTTPException
 from fastapi.responses import FileResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
+from starlette.types import Scope
 
 from homunculus import egress, loop
 from homunculus.activity import DECISION, Activity, context_of, fail
@@ -64,6 +65,23 @@ def watch(turn: Turn, after: int = 0) -> StreamingResponse:
             yield sse(event)
 
     return StreamingResponse(events(), media_type="text/event-stream")
+
+
+# The page names the build's files by hash, so a browser that kept an old copy would load
+# the previous build. It, the service worker and the other unhashed files are checked
+# with the server on every load; the ETag keeps an unchanged file to a short reply.
+_CHECK_EACH_TIME = {"Cache-Control": "no-cache"}
+
+
+class _BuiltFiles(StaticFiles):
+    """The build's assets. Each name carries a hash of its content, so a name always
+    means the same bytes and can be kept for good."""
+
+    async def get_response(self, path: str, scope: Scope) -> Response:
+        response = await super().get_response(path, scope)
+        if response.status_code in (200, 304):
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        return response
 
 
 def create_app(
@@ -442,7 +460,7 @@ def create_app(
 
     if console is not None:
         if (console / "assets").is_dir():
-            app.mount("/assets", StaticFiles(directory=console / "assets"), name="assets")
+            app.mount("/assets", _BuiltFiles(directory=console / "assets"), name="assets")
 
         # Every other path is a screen of the single-page console, which picks the
         # screen from the address itself, so each one is answered with index.html.
@@ -452,8 +470,8 @@ def create_app(
                 raise HTTPException(status_code=404)
             file = (console / path).resolve()
             if path and file.is_file() and file.is_relative_to(console.resolve()):
-                return FileResponse(file)
-            return FileResponse(console / "index.html")
+                return FileResponse(file, headers=_CHECK_EACH_TIME)
+            return FileResponse(console / "index.html", headers=_CHECK_EACH_TIME)
 
     return app
 
