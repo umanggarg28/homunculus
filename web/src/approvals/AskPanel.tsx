@@ -1,15 +1,13 @@
 import { SymbolFor, stationFor } from "@/studio/Station";
-import { useEffect, useRef, useState } from "react";
-import { api, type Approval } from "@/lib/api";
+import { useEffect, useRef } from "react";
+import type { Approval } from "@/lib/api";
 import { useApprovals } from "@/hooks/useApprovals";
+import { HOLD_MS, useAsk } from "./useAsk";
 import { argumentPairs } from "@/lib/toolSteps";
 import { stepSubject } from "@/thread/steps";
 import { focus } from "@/presence/focus";
 import { firstWords } from "@/lib/outside";
 
-// Allowing takes a deliberate hold, so a stray click never runs anything.
-const HOLD_MS = 600;
-const NUDGE_MS = 1400;
 const RECENT = 3;
 
 const hhmm = (iso: string | null) =>
@@ -46,69 +44,7 @@ const DECIDED: Record<Approval["status"], string> = {
 };
 
 function Ask({ a, first }: { a: Approval; first: boolean }) {
-  const { refresh } = useApprovals();
-  const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [holding, setHolding] = useState(false);
-  const [nudged, setNudged] = useState(false);
-  const timer = useRef<number>();
-  const nudge = useRef<number>();
-
-  const act = async (call: () => Promise<Approval>) => {
-    setBusy(true);
-    setError(null);
-    try {
-      await call();
-      await refresh();
-    } catch (e) {
-      setError((e as Error).message);
-      setBusy(false);
-    }
-  };
-  const allow = () => act(() => api.approve(a.id));
-  const startHold = () => {
-    if (busy) return;
-    setHolding(true);
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => {
-      setHolding(false);
-      allow();
-    }, HOLD_MS);
-  };
-  const endHold = () => {
-    if (!holding) return;
-    window.clearTimeout(timer.current);
-    setHolding(false);
-    setNudged(true);
-    window.clearTimeout(nudge.current);
-    nudge.current = window.setTimeout(() => setNudged(false), NUDGE_MS);
-  };
-
-  // Keys for the request at the top: hold O to allow once, press D to not allow.
-  useEffect(() => {
-    if (!first || a.kind !== "ask") return;
-    const typing = (e: KeyboardEvent) => (e.target as HTMLElement | null)?.closest?.("textarea, input, select");
-    const down = (e: KeyboardEvent) => {
-      if (document.querySelector("dialog[open]") || typing(e) || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
-      if (e.key.toLowerCase() === "o") {
-        e.preventDefault();
-        startHold();
-      } else if (e.key.toLowerCase() === "d") {
-        e.preventDefault();
-        act(() => api.deny(a.id, note));
-      }
-    };
-    const up = (e: KeyboardEvent) => e.key.toLowerCase() === "o" && endHold();
-    document.addEventListener("keydown", down);
-    document.addEventListener("keyup", up);
-    return () => {
-      document.removeEventListener("keydown", down);
-      document.removeEventListener("keyup", up);
-    };
-  });
-
-  useEffect(() => () => window.clearTimeout(timer.current), []);
+  const { busy, error, note, setNote, holding, nudged, deny, done, holdProps } = useAsk(a, first);
 
   const handOff = a.kind === "hand off";
   const pairs = argumentPairs(a.arguments);
@@ -161,7 +97,7 @@ function Ask({ a, first }: { a: Approval; first: boolean }) {
       />
       <div className="actions">
         {handOff ? (
-          <button className="btn btn--ink" type="button" disabled={busy} onClick={() => act(() => api.done(a.id, note))}>
+          <button className="btn btn--ink" type="button" disabled={busy} onClick={done}>
             <span>Mark as done</span>
           </button>
         ) : (
@@ -172,19 +108,7 @@ function Ask({ a, first }: { a: Approval; first: boolean }) {
             disabled={busy}
             aria-keyshortcuts={first ? "O" : undefined}
             style={{ ["--hold" as string]: `${HOLD_MS}ms` }}
-            onPointerDown={(e) => {
-              if (e.button) return;
-              e.preventDefault();
-              startHold();
-            }}
-            onPointerUp={endHold}
-            onPointerLeave={endHold}
-            onPointerCancel={endHold}
-            // Enter, Space and assistive technology press a button without a pointer;
-            // they allow at once, because a hold is not something they can do.
-            onClick={(e) => {
-              if (e.detail === 0) allow();
-            }}
+            {...holdProps}
           >
             <span className="hold-fill" aria-hidden="true" />
             <span>Hold to allow once</span>
@@ -200,7 +124,7 @@ function Ask({ a, first }: { a: Approval; first: boolean }) {
           type="button"
           disabled={busy}
           aria-keyshortcuts={first && !handOff ? "D" : undefined}
-          onClick={() => act(() => api.deny(a.id, note))}
+          onClick={deny}
         >
           <span>{handOff ? "Don’t do it" : "Don’t allow"}</span>
           {first && !handOff && (

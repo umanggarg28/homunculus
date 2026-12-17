@@ -6,13 +6,18 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "vitest run"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.1",
     "@fontsource-variable/geist-mono": "^5.3.1",
+    "@fontsource-variable/host-grotesk": "^5.3.1",
+    "@fontsource-variable/martian-mono": "^5.3.1",
     "@fontsource-variable/newsreader": "^5.3.1",
     "@fontsource-variable/space-grotesk": "^5.3.1",
+    "@fontsource/doto": "^5.3.1",
+    "@fontsource/michroma": "^5.3.1",
     "highlight.js": "^11.11.1",
     "katex": "^0.17.0",
     "lucide-react": "^1.92.0",
@@ -36,6 +41,7 @@
     "@types/topojson-client": "^3.1.5",
     "@vitejs/plugin-react": "^4.3.4",
     "typescript": "^5.6.3",
-    "vite": "^5.4.11"
+    "vite": "^5.4.11",
+    "vitest": "^3.2.7"
   }
 }

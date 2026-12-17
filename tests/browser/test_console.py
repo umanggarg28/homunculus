@@ -90,7 +90,7 @@ def test_the_opening_plays_on_the_first_visit_and_a_reload_skips_it(console_url:
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch()
         page = browser.new_page()
-        page.goto(console_url)
+        page.goto(f"{console_url}/logbook")
         root = page.locator("html")
         expect(root).to_have_attribute("data-intro", "0")
         expect(root).to_have_attribute("data-intro", "done", timeout=8_000)
@@ -184,6 +184,49 @@ def test_approving_a_request_runs_it_and_the_agent_carries_on(
         expect(side(page).get_by_text("Result: Sent.")).to_be_visible()
         assert sent == [{"to": "sam@example.com"}]
         expect(thread(page).get_by_text("Sam is emailed.")).to_be_visible()
+
+
+def test_now_shows_the_work_and_holds_a_delete_until_it_is_allowed(
+    page: Page, tmp_path: Path, workspace: Path
+) -> None:
+    (workspace / "launch.md").write_text("# Launch\nSaturday, if the portrait is cleared.\n")
+    (workspace / "old-draft.md").write_text("An earlier draft.")
+    model = ScriptedModel(
+        [
+            [ToolCall(id="a", name="read", arguments='{"path": "launch.md"}')],
+            [ToolCall(id="b", name="delete", arguments='{"path": "old-draft.md"}')],
+            ["Saturday works if the portrait is cleared."],
+            ["Deleted old-draft.md."],
+        ]
+    )
+    for url in start_server(console_app(model, file_tools(workspace), tmp_path)):
+        page.goto(url)
+        page.locator("#msg-start").fill("Can we publish on Saturday?")
+        page.locator("#msg-start").press("Enter")
+
+        work = page.get_by_role("region", name="The work")
+        expect(work.get_by_role("list", name="Actions")).to_contain_text("Read launch.md")
+        ask = page.get_by_role("region", name="Needs your approval")
+        expect(ask.get_by_role("heading")).to_have_text("Delete old-draft.md?")
+        expect(page.get_by_role("status")).to_have_text("Needs approval")
+
+        allow = ask.get_by_role("button", name=re.compile("Hold to allow once"))
+        allow.click()
+        page.wait_for_timeout(500)
+        assert (workspace / "old-draft.md").exists(), "a click alone must not allow it"
+        hold(allow)
+
+        talk = page.get_by_role("region", name="Conversation")
+        expect(talk.get_by_text("Deleted old-draft.md", exact=True)).to_be_visible(timeout=10000)
+        expect(talk.get_by_text("Deleted old-draft.md.", exact=True)).to_be_visible()
+        assert not (workspace / "old-draft.md").exists()
+
+        page.reload()
+        expect(talk).to_contain_text("Saturday works if the portrait is cleared.")
+        actions = work.get_by_role("list", name="Actions").get_by_role("listitem")
+        expect(actions).to_have_count(2)
+        expect(actions.last).to_contain_text("Deleted old-draft.md")
+        expect(page.get_by_role("list", name="Lines of launch.md")).to_contain_text("Saturday")
 
 
 def test_a_piece_of_work_can_be_rated_and_the_rating_is_kept(page: Page, console_url: str) -> None:
@@ -635,7 +678,7 @@ def test_logbook_repeated_answer_does_not_borrow_older_sources(
 def test_visualizations_preview_is_local_and_a_draft_survives_navigation(
     page: Page, console_url: str
 ) -> None:
-    page.goto(f"{console_url}/?view=logbook&sample=itinerary")
+    page.goto(f"{console_url}/logbook?sample=itinerary")
     draft = page.locator("#msg")
     points = page.get_by_role("group", name="Recorded coordinates")
     expect(points.get_by_role("button")).to_have_count(5)
@@ -660,7 +703,7 @@ def test_visualizations_preview_is_local_and_a_draft_survives_navigation(
     expect(page.locator(".viz-readout")).to_contain_text("2,350 INR")
     nav = page.get_by_role("navigation", name="Main")
     nav.get_by_role("link", name="Memory").click()
-    nav.get_by_role("link", name="Now").click()
+    page.go_back()
     expect(cost).to_have_value("2350")
     expect(page.locator(".viz-readout")).to_contain_text("8,250 INR")
     page.get_by_role("button", name="Source", exact=True).click()
@@ -713,7 +756,7 @@ def test_visualizations_follow_the_recorded_file_and_quote_the_selected_stop(
         ]
     )
     for url in start_server(console_app(model, file_tools(workspace), tmp_path)):
-        page.goto(url)
+        page.goto(f"{url}/logbook")
         draft = page.locator("#msg")
         draft.fill("Read trip.csv. Which city costs more?")
         draft.press("Enter")
@@ -732,7 +775,7 @@ def test_visualizations_follow_the_recorded_file_and_quote_the_selected_stop(
 
 
 def test_visualizations_use_the_fields_present_in_the_draft(page: Page, console_url: str) -> None:
-    page.goto(console_url)
+    page.goto(f"{console_url}/logbook")
     draft = page.locator("#msg")
     draft.fill(
         '[{"agent":"Lee","task":"Review","amount":-35},{"agent":"Sam","task":"Check","amount":7}]'
@@ -791,7 +834,7 @@ def test_visualizations_combine_sources_agents_and_code_without_replaying_tools(
         ],
     }
     page.route("**/api/activity", lambda route: route.fulfill(json=[job]))
-    page.goto(console_url)
+    page.goto(f"{console_url}/logbook")
     views = page.locator(".viz-switch")
     expect(page.locator(".viz-actions button")).to_have_count(7)
     views.get_by_role("button", name="Sources").click()
@@ -816,16 +859,19 @@ def test_visualizations_combine_sources_agents_and_code_without_replaying_tools(
     assert page.request.get(f"{console_url}/api/activity").json() == []
 
 
-def test_dark_is_default_and_the_selected_theme_persists(page: Page, console_url: str) -> None:
+def test_the_theme_follows_the_system_until_one_is_chosen(page: Page, console_url: str) -> None:
     page.emulate_media(color_scheme="light")
     page.goto(console_url)
     root = page.locator("html")
+    expect(root).to_have_css("color-scheme", "light")
+    page.emulate_media(color_scheme="dark")
     expect(root).to_have_css("color-scheme", "dark")
-    draft = page.locator("#msg")
+    draft = page.locator("#msg-start")
     draft.fill("Keep this draft")
     page.get_by_role("button", name="Switch to light theme").click()
     expect(root).to_have_css("color-scheme", "light")
     expect(draft).to_have_value("Keep this draft")
+    page.emulate_media(color_scheme="dark")
     page.goto(f"{console_url}/?view=focus&demo=1")
     expect(root).to_have_css("color-scheme", "light")
     page.get_by_role("button", name="Switch to dark theme").click()

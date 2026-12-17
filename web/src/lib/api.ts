@@ -57,6 +57,9 @@ export interface Job {
   /** What the job's model calls cost, in US dollars, or null if none reported a cost.
    *  Missing from a server that predates costs. */
   cost?: number | null;
+  /** A short title for the request, written while the job ran. Missing from a server
+   *  that predates titles, and null if it was not written. */
+  title?: string | null;
   /** The limit that ended the job, if one did: "steps", "minutes", "cost" or "budget". */
   limit?: string | null;
   /** Work the agent started on its own, and why it woke. */

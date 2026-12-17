@@ -6,27 +6,28 @@
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/icon-192.svg" />
     <link rel="manifest" href="/manifest.json" />
-    <meta name="theme-color" content="#101010" />
+    <meta name="theme-color" content="#0a1016" />
     <meta name="color-scheme" content="dark light" />
-    <style>html { color-scheme: dark; background: #101010 } html[data-theme="light"] { color-scheme: light; background: #f2f5fb }</style>
+    <style>html { color-scheme: dark; background: #0a1016 } html[data-theme="light"] { color-scheme: light; background: #f4f7fa }</style>
     <script>
+      /* A theme chosen with the switch wins; otherwise the system's. */
       try {
-        if (localStorage.getItem("homunculus-theme") === "light") {
-          document.documentElement.dataset.theme = "light";
-          document.querySelector('meta[name="theme-color"]').content = "#f2f5fb";
-        }
+        var chosen = localStorage.getItem("homunculus-theme");
+        var theme = chosen || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+        document.documentElement.dataset.theme = theme;
+        document.querySelector('meta[name="theme-color"]').content = theme === "light" ? "#f4f7fa" : "#0a1016";
       } catch {}
     </script>
     <script>
-      /* Before the first paint: the opening plays only on a session's first load of Now,
-         and not at all for people who ask for less motion. It belongs to Now, so
-         arriving on another screen neither plays it nor uses it up. */
+      /* Before the first paint: the opening plays only on a session's first load of the
+         logbook, and not at all for people who ask for less motion. It belongs to the
+         logbook, so arriving on another screen neither plays it nor uses it up. */
       (function () {
         var root = document.documentElement;
         var calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
         var first = false;
         try {
-          if (location.pathname === "/") {
+          if (location.pathname === "/logbook") {
             first = !sessionStorage.getItem("homunculus_booted_v1");
             sessionStorage.setItem("homunculus_booted_v1", "1");
           }

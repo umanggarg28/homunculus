@@ -12,7 +12,7 @@ from scripted_model import ScriptedModel, SlowScriptedModel
 from homunculus.activity import Activity
 from homunculus.approvals import Approvals
 from homunculus.limits import Budget, Limits
-from homunculus.model import Model, OpenRouterModel, Retrying, ToolCall
+from homunculus.model import Model, OpenRouterModel, Retrying, ToolCall, Usage
 from homunculus.server import create_app
 from homunculus.tools import Tool
 from homunculus.tools.files import file_tools
@@ -324,6 +324,37 @@ def test_a_retry_is_shown_while_the_model_is_tried_again(tmp_path: Path) -> None
 
     assert ("retrying", {"attempt": 2, "of": 3}) in events
     assert ("delta", {"text": "Hello."}) in events
+
+
+def test_each_model_calls_usage_reaches_the_console(tmp_path: Path) -> None:
+    usage = Usage(input_tokens=1200, output_tokens=80, cached_input_tokens=1000, cost_usd=0.0004)
+    client = limited_server(ScriptedModel([["Hello.", usage]]), tmp_path)
+
+    events = chat(client, "Hi")
+
+    assert (
+        "usage",
+        {
+            "input_tokens": 1200,
+            "output_tokens": 80,
+            "cached_input_tokens": 1000,
+            "cost_usd": 0.0004,
+        },
+    ) in events
+    assert events[-1][0] == "done"
+
+
+def test_the_turns_title_reaches_the_console_before_it_is_done(tmp_path: Path) -> None:
+    async def namer(text: str) -> str | None:
+        return "A greeting"
+
+    client = limited_server(ScriptedModel([["Hello."]]), tmp_path, namer=namer)
+
+    events = chat(client, "Hi")
+
+    names = [name for name, _ in events]
+    assert ("title", {"text": "A greeting"}) in events
+    assert names.index("title") < names.index("done")
 
 
 def test_the_months_spend_and_budget_are_shown(tmp_path: Path) -> None:

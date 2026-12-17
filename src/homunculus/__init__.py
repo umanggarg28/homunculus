@@ -19,6 +19,7 @@ from homunculus.sandbox import docker
 from homunculus.sandbox.docker import DockerSandbox
 from homunculus.server import create_app
 from homunculus.skills import Skills
+from homunculus.titles import title_for
 from homunculus.tools.files import file_tools
 from homunculus.tools.shell import shell_tool
 from homunculus.tools.web import Web
@@ -123,6 +124,7 @@ def serve() -> None:
         waker=waker,
         skills=skills,
         identifiers=lambda: identifiers.load(home),
+        namer=lambda request: title_for(model, request),
     )
     try:
         # Bound to this machine only: nothing else on the network can reach the API.

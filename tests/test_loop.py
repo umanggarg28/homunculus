@@ -6,7 +6,7 @@ import pytest
 from scripted_model import ScriptedModel
 
 from homunculus import loop
-from homunculus.activity import Activity
+from homunculus.activity import TITLE_FAILED, Activity
 from homunculus.approvals import Approvals
 from homunculus.model import Message, Model, ModelError, ToolCall, Usage
 
@@ -87,3 +87,58 @@ async def test_a_failed_reply_is_recorded_in_the_activity_log(
     [job] = activity.jobs()
     assert (job["message"], job["reply"]) == ("Hello", None)
     assert job["error"] == "Model stopped mid-reply: connection lost"
+
+
+# The turn's title
+
+
+async def run_all(
+    activity: Activity, approvals: Approvals, namer: loop.Namer, **options: Any
+) -> list[Any]:
+    model = ScriptedModel([["Noted."]])
+    return [
+        item
+        async for item in loop.run(
+            model, [], activity, approvals, [], "I like tea.", namer=namer, **options
+        )
+    ]
+
+
+async def test_a_turn_is_titled_from_its_request(activity: Activity, approvals: Approvals) -> None:
+    asked: list[str] = []
+
+    async def namer(text: str) -> str | None:
+        asked.append(text)
+        return "Tea preferences"
+
+    items = await run_all(activity, approvals, namer)
+
+    assert asked == ["I like tea."]
+    assert loop.Title("Tea preferences") in items
+    [job] = activity.jobs()
+    assert job["title"] == "Tea preferences"
+
+
+async def test_a_failed_title_leaves_the_turn_untitled_and_is_recorded(
+    activity: Activity, approvals: Approvals
+) -> None:
+    async def namer(text: str) -> str | None:
+        raise ModelError("Could not reach the model after 3 attempts")
+
+    items = await run_all(activity, approvals, namer)
+
+    assert "Noted." in items
+    assert not any(isinstance(item, loop.Title) for item in items)
+    [job] = activity.jobs()
+    assert job["title"] is None
+    [failed] = [e for e in activity.events() if e.get("eventName") == TITLE_FAILED]
+    assert "Could not reach the model" in failed["attributes"]["homunculus.error"]
+
+
+async def test_a_notice_is_not_titled(activity: Activity, approvals: Approvals) -> None:
+    async def namer(text: str) -> str | None:
+        raise AssertionError("a notice must not be titled")
+
+    items = await run_all(activity, approvals, namer, notice=True)
+
+    assert not any(isinstance(item, loop.Title) for item in items)
